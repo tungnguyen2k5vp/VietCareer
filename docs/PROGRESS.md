@@ -10,5 +10,6 @@ Mục tiêu `multiuser-beta`. Checkout nguồn Career-Ops MIT tại `09a9b5534e9
 | 3 · Nhiều tài khoản | Better Auth; owner-scoped; worker lease, quota, idempotency; xuất và xóa theo owner. | Tích hợp qua với ba tài khoản, phục hồi lease và race xóa dữ liệu đang xử lý. |
 | 4 · Hoàn thiện beta | Dashboard, hồ sơ, vận hành tác vụ, CV/thư, tracker, phỏng vấn và cài đặt dữ liệu. | Smoke Playwright desktop/mobile đã qua, gồm PDF demo, hồ sơ và JD tay, tracker, cô lập, xuất và xóa tài khoản. |
 | 5 · Bàn giao | Env, lockfile, migration, lệnh Windows, Compose và quy trình backup/restore. | Compose production build và browser smoke qua với volume mới, migrations 001–005. Dump/restore trên PostgreSQL 18.4 độc lập giữ tài khoản đối chứng và loại tài khoản đã xóa cùng bytes nguồn. |
+| 6 · Khám phá việc làm thật | Danh mục tin tuyển dụng công khai tại Việt Nam, bộ lọc và trạng thái nguồn, xem JD gốc và lưu theo tài khoản. Tổng quan ưu tiên tìm việc và vẫn hỗ trợ dán JD. | Đã đọc 392 tin từ tám doanh nghiệp trong lượt đồng bộ kiểm chứng. Browser smoke qua desktop, tablet và mobile. Tính năng tạo tài liệu trong tài khoản cá nhân vẫn cần endpoint AI được cấu hình. |
 
 Môi trường đã dùng: Node.js 24, npm, Windows x64, PostgreSQL nhúng 18.3, Chromium 159. Dữ liệu thử nghiệm tổng hợp. [Lệnh chạy](../product/README.md) · [Kết quả kiểm chứng](ACCEPTANCE.md)

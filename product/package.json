@@ -1,6 +1,6 @@
 {
   "name": "vietcareer-ai",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -17,7 +17,10 @@
     "test": "tsx --env-file-if-exists=.env.local --test tests/*.test.ts",
     "test:integration": "tsx --env-file=.env.local tests/integration.ts",
     "test:browser": "tsx --env-file=.env.local tests/browser.ts",
-    "db:deletions": "tsx scripts/deletions.ts"
+    "db:deletions": "tsx scripts/deletions.ts",
+    "catalog:sync": "tsx --env-file-if-exists=.env.local scripts/sync-catalog.ts",
+    "test:catalog": "tsx --env-file=.env.local tests/catalog-integration.ts",
+    "test:catalog:browser": "tsx --env-file=.env.local tests/catalog-browser.ts"
   },
   "dependencies": {
     "@fontsource/be-vietnam-pro": "5.2.8",

@@ -1,5 +1,27 @@
 ﻿# Nguồn công việc
 
+## Danh mục việc làm tại Việt Nam
+
+Danh mục dùng các API GET cho tin đã công bố của tám doanh nghiệp. SmartRecruiters giới hạn danh sách theo `country=vn` và `destination=PUBLIC`, rồi kiểm tra lại quốc gia trên từng tin. Greenhouse Axon lọc từ trường địa điểm công khai của tin. Việc làm từ xa chỉ xuất hiện trong danh mục khi nguồn ghi địa điểm tại Việt Nam. Ứng viên cần kiểm tra điều kiện làm từ xa, visa và quyền làm việc với doanh nghiệp. [SmartRecruiters Posting API](https://developers.smartrecruiters.com/docs/posting-api) · [SmartRecruiters API danh sách tin](https://developers.smartrecruiters.com/reference/v1listpostings) · [Greenhouse Job Board API](https://docs.greenhouse.io/job-board.html)
+
+| Nguồn | Số tin tại lần kiểm ngày 2026-12-06 |
+| --- | ---: |
+| Bosch Group · SmartRecruiters | 209 |
+| Grab · SmartRecruiters | 55 |
+| QIMA · SmartRecruiters | 51 |
+| Avery Dennison · SmartRecruiters | 35 |
+| Axon · Greenhouse | 15 |
+| Renesas Electronics · SmartRecruiters | 12 |
+| Gameloft · SmartRecruiters | 9 |
+| Endava · SmartRecruiters | 6 |
+| **Tổng** | **392** |
+
+Lần kiểm trực tiếp dùng adapter của sản phẩm và đọc thành công mô tả một tin từ mỗi doanh nghiệp. Danh mục dùng ngày công bố của nguồn nếu có. Lương để trống khi adapter chưa có dữ liệu lương có cấu trúc. Mô tả văn bản được đọc theo yêu cầu khi chọn một tin. Liên kết ứng tuyển mở trang do doanh nghiệp công bố.
+
+Adapter giới hạn SmartRecruiters ở ba trang, tối đa 100 tin mỗi trang. Trạng thái `partial` báo có giới hạn phạm vi hoặc lỗi ở một phần phản hồi. Mỗi lượt đọc có thời hạn tám giây và mỗi phản hồi tối đa 2 MB. Máy chủ kết nối HTTPS đến host API cố định qua IPv4 công khai đã kiểm tra và giữ tên gốc khi xác thực TLS. Đường dẫn dùng mã doanh nghiệp trong cấu hình và chỉ chấp nhận mã tin dạng số. Các con số ở trên thay đổi khi doanh nghiệp cập nhật danh sách.
+
+## Nguồn nhập JD trước đây
+
 | Nguồn | Khả năng hiện tại | Phạm vi | Tình trạng |
 | --- | --- | --- | --- |
 | Nhập tay | manual_only | JD do người dùng dán, URL tham chiếu tùy chọn | Hoạt động độc lập với các nguồn ngoài; liveness vẫn unknown |

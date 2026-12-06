@@ -50,9 +50,27 @@ docker compose --env-file product/.env.local -f compose.yaml down
 
 Live có thể truyền dữ liệu sang dịch vụ AI đã cấu hình. Khi tự triển khai ra ngoài máy, cấu hình reverse proxy TLS, origin công khai duy nhất, quản lý secret, bản sao mã hóa và chính sách egress để giới hạn kết nối nội bộ trước khi cấp quyền truy cập.
 
+## Đồng bộ việc làm
+
+Sau khi chạy migration, từ thư mục `product`, chạy một lần:
+
+```sh
+npm run catalog:sync
+```
+
+Với Compose, chạy từ thư mục gốc sau khi web khởi động:
+
+```sh
+docker compose --env-file product/.env.local -f compose.yaml exec web npm run catalog:sync
+```
+
+Mục **Khám phá việc làm** cũng có nút **Kiểm tra cập nhật**. Mỗi nguồn có thời gian chờ 15 phút giữa hai lần đồng bộ. Danh mục giới hạn ở các nguồn tuyển dụng công khai đã tích hợp và giữ các tin đã tải khi nguồn tạm thời lỗi. Tài khoản demo có thể xem danh mục. Dùng tài khoản thường để lưu việc làm vào hồ sơ ứng tuyển. [Nguồn và phạm vi dữ liệu](../docs/SOURCES.md)
+
 ## Kiểm chứng
 
 Trong `product`, chạy `npm run typecheck`, `npm test`, và `npm run build`. Sau khi cài Chromium, đặt `$env:VC_PDF_TEST = '1'` trên PowerShell trước `npm test` để chạy cả test PDF dài. Với PostgreSQL đã chạy và migration xong, chạy `npm run test:integration`. Chạy `npm run test:browser` khi web và worker đã khởi động, trên DB thử nghiệm. [Trạng thái và lệnh đã chạy](../docs/ACCEPTANCE.md)
+
+Sau khi đồng bộ danh mục trên DB thử nghiệm, chạy `npm run test:catalog` và `npm run test:catalog:browser` với web đang chạy.
 
 ## Sao lưu và khôi phục
 

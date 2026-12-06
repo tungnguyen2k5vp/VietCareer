@@ -32,7 +32,7 @@ Working name VietCareer AI. Natural Vietnamese, concrete explanations, no fabric
 
 ## Evidence on Hand
 
-Career-Ops MIT source at 09a9b5534e9c8a373fb450c86d3f26d1849f6ddd. Full implementation brief supplied in the user's attachment. No real candidate facts or AI credentials supplied. All example content must be labeled synthetic.
+Career-Ops MIT source at 09a9b5534e9c8a373fb450c86d3f26d1849f6ddd. Full implementation brief supplied in the user's attachment. The public employer catalog has been read live through SmartRecruiters and Greenhouse; current coverage and access limits are documented in docs/SOURCES.md. No real candidate facts or AI credentials supplied. All example candidate content must be labeled synthetic.
 
 ## Product Principles
 

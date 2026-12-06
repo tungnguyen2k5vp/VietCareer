@@ -10,7 +10,7 @@ OWN-WORLD: Vietnamese public-garden wayfinding translated into a forest rail, pa
 
 STORY: Review facts, save a JD, compare evidence, prepare a truthful application, record the outcome.
 
-FIRST VIEWPORT: Left navigation, top workspace context, greeting and primary add-job action; summary counts, saved jobs and an evidence/activity side column. Empty accounts lead to profile setup, not invented metrics.
+FIRST VIEWPORT: Dark forest left navigation and white top context; overview search leads to real employer jobs. Discovery has search/location, filters, source-backed rows and a persistent description pane on desktop. Saved jobs, private profile and tracker remain distinct from the public catalog. Mobile uses a single reading column and returns focus to the selected row.
 
 FORM: Grounded candidate 3, seed:09a64272d2d84653. Familiar product controls remain primary. The catalog challengers did not improve identification and clarity together; their useful discipline was dense alignment and explicit state persistence.
 
@@ -19,3 +19,5 @@ FINISH: unreviewed and undocumented is unfinished; this build ends with the fini
 ## Finish review
 
 Rendered at 1440×1000 and 390×844. Independent review found and resolved offscreen mobile focus, drawer focus containment/Escape, CV control labels, empty summary headings, and a misleading workspace chevron. Browser smoke covers persisted application tasks, reviewed document proposals, CV comparison and editing, PDF download, interview notes, tenant isolation and deletion. Mechanical detection ran over the three UI components and stylesheet with no findings. No raster imagery ships in the interface; test captures remain ignored under `product/.local/screenshots`.
+
+The live catalog refinement preserves the forest palette and self-hosted typography while improving text scale, information density, navigation and source visibility. Rechecked at 1440, 820 and 390px; source/tenant/filter checks and existing end-to-end flows run independently. No generated illustration or fabricated company logo is used.

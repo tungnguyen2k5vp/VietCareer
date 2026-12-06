@@ -6,7 +6,7 @@ Mục tiêu `multiuser-beta` cho người tìm việc tại Việt Nam, ưu tiê
 | --- | --- |
 | Tài khoản | Tự đăng ký email/mật khẩu, quản lý session, xuất và xóa dữ liệu. Email chưa được xác minh. |
 | Hồ sơ | PDF có lớp text, văn bản/Markdown và nhập dữ kiện tay. Dữ kiện trích xuất chờ xác nhận. Kết quả lưu phiên bản hồ sơ đã dùng. |
-| Công việc | Dán JD, URL tùy chọn, ghi địa điểm/lương, kiểm tra điều kiện remote theo dữ kiện. Nhập từ URL Greenhouse trong phạm vi adapter. Parser CareerViet ở cờ thử nghiệm. |
+| Công việc | Danh mục thật từ 8 nhà tuyển dụng qua SmartRecruiters/Greenhouse có địa điểm tại Việt Nam. Tìm kiếm có/không dấu, lọc và đọc JD theo nguồn. Lưu riêng theo tài khoản, không trộn profile/tracker demo. Dán JD, URL tùy chọn và ghi địa điểm/lương vẫn hoạt động. CareerViet tắt khi chưa có quyền sử dụng. |
 | Đánh giá | Rubric 1–5, tham chiếu trích đoạn JD và claim; trạng thái thiếu dữ liệu và điều kiện chặn tách riêng. |
 | Bộ hồ sơ | Bản nháp CV/thư/email dựa trên claim đã xác nhận, cảnh báo khi nội dung vượt quá bằng chứng, lịch sử và PDF A4. Người dùng gửi hồ sơ bằng quy trình của họ. |
 | Tracker và phỏng vấn | Trạng thái và ghi chú ứng tuyển, lịch sử cập nhật, gợi ý câu hỏi theo JD/hồ sơ, dashboard dùng số liệu owner. |

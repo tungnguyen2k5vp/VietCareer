@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
-import type { ApplicationStatus, Artifact, Claim, Job, Mode, Profile, Resume, Task, Workspace } from "./contracts";
+import type { ApplicationStatus, Artifact, Claim, Job, JobProvenance, Mode, Profile, Resume, Task, Workspace } from "./contracts";
 import { db, transaction } from "./db";
 import { demoJobs, demoProfile } from "./demo";
 import { aiReadiness } from "./domain";
@@ -10,7 +10,7 @@ import { analyzeSalary, probeGreenhouseStripe, scanCareerViet, sourceStatus } fr
 
 type Owner = Workspace["user"];
 type Settings = { mode: Mode; profile_sequence: number };
-type JobSnapshot = JobInput & { provenance?: { sourceId: string; sourceJobId: string; fetchedAt: string; postedAt?: string } };
+type JobSnapshot = JobInput & { provenance?: JobProvenance };
 type JobRow = { id: string; snapshot: JobSnapshot; content_hash: string; status: ApplicationStatus; notes: string; version: number; created_at: Date; updated_at: Date; submitted_at: Date | null; mode: Mode };
 type ArtifactRow = { id: string; kind: Artifact["kind"]; job_id: string; profile_version: number; mode: Mode; data: Artifact["data"]; ready: boolean; created_at: Date };
 type TaskRow = { id: string; kind: Task["kind"]; job_id: string | null; document_id: string | null; status: Task["status"]; attempt: number; error: string | null; result_id: string | null; created_at: Date };
@@ -146,7 +146,15 @@ async function saveProfile(client: PoolClient, owner: string, input: ProfileInpu
   return { profile };
 }
 
-async function saveJob(client: PoolClient, owner: string, mode: Mode, job: JobInput, status: ApplicationStatus = "Saved") {
+export function saveCatalogJob(owner: string, job: JobInput, provenance: JobProvenance) {
+  return transaction(async (client) => {
+    const { mode } = await lockOwner(client, owner);
+    if (mode !== "live") throw new ApiError(422, "Hãy dùng tài khoản thật để lưu việc làm từ nhà tuyển dụng.");
+    return saveJob(client, owner, mode, job, "Saved", provenance);
+  });
+}
+
+async function saveJob(client: PoolClient, owner: string, mode: Mode, job: JobInput, status: ApplicationStatus = "Saved", provenance?: JobSnapshot["provenance"]) {
   const url = canonicalUrl(job.url);
   const checksum = jobHash(job);
   const { rows } = await client.query<JobRow>(`SELECT * FROM saved_job WHERE owner_id=$1 AND
@@ -156,7 +164,8 @@ async function saveJob(client: PoolClient, owner: string, mode: Mode, job: JobIn
   const { rows: [count] } = await client.query<{ count: number }>("SELECT count(*)::int AS count FROM saved_job WHERE owner_id=$1", [owner]);
   if (count.count >= 200) throw new ApiError(429, "Bạn đã lưu 200 công việc. Hãy xóa một công việc trước khi thêm.");
   const snapshot: JobSnapshot = { ...job };
-  if (url && mode === "live") {
+  if (provenance) snapshot.provenance = provenance;
+  else if (url && mode === "live") {
     const { rows: probes } = await client.query<{ source_id: string; result: Probe }>("SELECT source_id,result FROM source_probe WHERE result IS NOT NULL");
     for (const { source_id, result } of probes) {
       const listing = result.listings.find((listing) => canonicalUrl(listing.url) === url && listing.description?.trim() === job.description);

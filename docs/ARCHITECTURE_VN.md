@@ -20,4 +20,6 @@ Chọn companion qua adapter trong `product/`. Kiến trúc triển khai một w
 
 ## Vận hành
 
+Danh mục công khai dùng `catalog_job` và `catalog_source_run` trong cùng PostgreSQL, không chứa dữ liệu ứng viên. API chỉ đọc các employer/host cố định của SmartRecruiters và Greenhouse, xác minh DNS/IP công khai và từ chối redirect. Đồng bộ có giới hạn 15 phút theo nguồn, tối đa bốn nguồn đồng thời; dữ liệu từ lần thành công trước được giữ khi nguồn lỗi hoặc đọc một phần. JD chi tiết có cache tối đa 10 phút, giữ `fetchedAt` gốc, reservation chống tải trùng và hạn mức yêu cầu nguồn theo tài khoản. Lưu việc làm lấy dữ liệu xác minh ở server, không nhận provenance từ client. `saved_job` chứa snapshot riêng không bị thay đổi khi danh mục công khai cập nhật.
+
 PostgreSQL dùng `timestamptz` cho các mốc dữ liệu nghiệp vụ. UI hiển thị theo `Asia/Ho_Chi_Minh`. Compose dùng mạng DB riêng và bind web loopback. Quy trình TLS, secret, dump/restore và replay tombstone nằm trong [hướng dẫn chạy](../product/README.md).

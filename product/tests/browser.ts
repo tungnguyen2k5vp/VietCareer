@@ -67,7 +67,7 @@ try {
   const demoJob = demo.jobs.find((job) => job.title === "Frontend Engineer");
   assert.ok(demoJob);
   await desktop.goto("/?view=jobs");
-  await desktop.getByRole("heading", { name: "Tìm cơ hội phù hợp" }).waitFor();
+  await desktop.getByRole("heading", { name: "Công việc bạn đang quan tâm" }).waitFor();
   await capture(desktop, "desktop-jobs");
   await desktop.goto(`/?view=jobs&job=${demoJob.id}`);
   await desktop.getByRole("button", { name: "Độ phù hợp" }).click();
@@ -157,7 +157,7 @@ try {
   await mobile.getByLabel("Tiêu đề nghề nghiệp").fill("Kỹ sư kiểm thử");
   await mobileToggle.click();
   mobile.once("dialog", (dialog) => dialog.dismiss());
-  await primaryNav.getByRole("link", { name: "Công việc", exact: true }).click();
+  await primaryNav.getByRole("link", { name: "Công việc đã lưu", exact: true }).click();
   await mobile.keyboard.press("Escape");
   assert.equal(await mobile.getByLabel("Tiêu đề nghề nghiệp").inputValue(), "Kỹ sư kiểm thử");
   await mobile.getByRole("button", { name: "Thêm dữ kiện" }).click();

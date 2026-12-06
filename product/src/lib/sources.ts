@@ -80,7 +80,7 @@ export type SourceListing = { id: string; url: string; title: string; company: s
 type Health = "unknown" | "healthy" | "partial" | "rate_limited" | "blocked" | "error";
 type ListingResult = { health: Health; checkedAt: string; scope: string; listings: SourceListing[] };
 
-function readListing(host: string, path: string, ip: string, contentType: string, signal: AbortSignal): Promise<{ status: number; text: string }> {
+export function readListing(host: string, path: string, ip: string, contentType: string, signal: AbortSignal): Promise<{ status: number; text: string }> {
   return new Promise((resolve, reject) => {
     // A single fixed-host URL with a pinned public IP; redirects and page subresources are never loaded.
     const req = request({ hostname: ip, servername: host, port: 443, path, signal,
@@ -125,7 +125,7 @@ export function listingResult(status: number, html: string): Pick<ListingResult,
   }
 }
 
-async function publicIp(host: string) {
+export async function publicIp(host: string) {
   const resolver = new Resolver({ timeout: 2_000, tries: 1 });
   const addresses = await resolver.resolve4(host);
   return addresses.length && addresses.every((ip) => isIPv4(ip) && !isBlockedAddress(ip)) ? addresses[0] : null;

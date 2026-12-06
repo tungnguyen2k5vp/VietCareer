@@ -14,5 +14,7 @@ DDL được quản lý trong [`product/migrations`](../product/migrations/). `p
 | `artifact` | JSON đánh giá/CV/phỏng vấn, PDF cho CV, profile version và cờ xác nhận xuất. Một artifact mỗi owner/task. |
 | `daily_usage`, `usage_ledger` | Quota theo owner/ngày UTC; mỗi run/attempt ghi provider/model, token nếu có, độ trễ và kết quả. |
 | `audit_event`, `account_deletion`, `document_deletion` | Audit nghiệp vụ. Tombstone kế thừa ID và thời điểm, journal tài liệu giữ lựa chọn có xóa claim. Tombstone tài khoản nằm ngoài cascade. |
+| `catalog_job`, `catalog_source_run` | Cache tin công khai theo nguồn và requisition ID, văn bản tìm kiếm chuẩn hóa, trạng thái lần đồng bộ và thời điểm đọc. Không chứa dữ liệu ứng viên. |
+| `catalog_job.detail`, `catalog_detail_limit` | Cột JSON giữ JD được xác minh, reservation và timestamp trên cache tin; bảng giới hạn tải mới theo tài khoản/phút. Timestamp nguồn được giữ nguyên khi đọc cache. |
 
 Xóa nguồn loại bỏ các phiên bản còn giữ tham chiếu nguồn và kết quả phụ thuộc. Người dùng có thể giữ phần claim đã xác nhận trong phiên bản mới với tham chiếu nguồn bị gỡ, hoặc xóa claim cùng tài liệu. Xóa tài khoản xóa dữ liệu theo owner và để lại tombstone tối thiểu phục vụ chính sách phục hồi. Bản sao do nhà cung cấp AI quản lý có quy trình riêng. [Khôi phục](../product/README.md#sao-lưu-và-khôi-phục)

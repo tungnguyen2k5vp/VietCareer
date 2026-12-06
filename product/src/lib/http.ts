@@ -29,6 +29,8 @@ export async function authenticated(request: Request, callback: (user: { id: str
     const session = await auth().api.getSession({ headers: request.headers });
     if (!session) throw new ApiError(401, "Bạn cần đăng nhập để tiếp tục.");
     const { id, name, email } = session.user;
+    const expectedOwner=request.headers.get("X-Workspace-Owner");
+    if(expectedOwner && expectedOwner!==id) throw new ApiError(409,"Tài khoản đã thay đổi ở tab khác. Hãy tải lại dữ liệu trước khi tiếp tục.");
     return finish(await callback({ id, name, email }));
   } catch (error) {
     if (error instanceof ZodError) return finish(reply({ error: "Dữ liệu gửi lên không hợp lệ.", fields: error.issues.map(({ path }) => path.join(".")) }, 400), "invalid_input");

@@ -16,7 +16,7 @@ export function rebaseProfile(base: Profile, draft: Profile, server: Profile): P
 }
 
 export function receiveProfile(state: ProfileDraft, server: Profile): ProfileDraft {
-  if (server.version <= state.base.version) return state;
+  if (server.version <= (state.incoming?.version ?? state.base.version)) return state;
   if (!isProfileDirty(state)) return { base: server, draft: server };
   return { ...state, incoming: server };
 }

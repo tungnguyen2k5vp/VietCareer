@@ -26,6 +26,7 @@ export default function WorkspaceApp({ signupMode = "closed", recoveryAvailable 
   const [selectedJob, setSelectedJob] = useState<string | null>(null);
   const [selectedArtifact,setSelectedArtifact]=useState<string|undefined>();
   const [detailJob, setDetailJob] = useState<Job | null>(null);
+  const [detailOwner,setDetailOwner] = useState("");
   const [detailError, setDetailError] = useState("");
   const [mobileMenu, setMobileMenu] = useState(false);
   const [newJob, setNewJob] = useState(false);
@@ -39,17 +40,28 @@ export default function WorkspaceApp({ signupMode = "closed", recoveryAvailable 
   const [profileDirty, setProfileDirty] = useState(false);
   const dirtyProfile = useRef(false);
   const currentUrl = useRef("");
+  const loadedOwner = useRef("");
+  const loadGeneration = useRef(0);
 
   const load = useCallback(async () => {
+    const generation=++loadGeneration.current;
     try {
       const response = await fetch("/api/workspace", { cache: "no-store" });
+      if(generation!==loadGeneration.current)return;
       if (response.status === 401) { setData(null); setLoadError(""); return; }
       if (!response.ok) throw new Error("Không kết nối được dữ liệu. Kiểm tra máy chủ và cơ sở dữ liệu rồi thử lại.");
-      setData(await response.json()); setLoadedRevision(previous=>previous+1); setLoadError("");
-    } catch (error) { setLoadError(error instanceof Error ? error.message : "Không tải được dữ liệu."); }
-    finally { setLoading(false); }
+      const next:Workspace=await response.json();
+      if(generation!==loadGeneration.current)return;
+      if(loadedOwner.current && loadedOwner.current!==next.user.id) {
+        setDetailJob(null);setDetailOwner("");setSelectedJob(null);setSelectedArtifact(undefined);setView("overview");setQuery("");setCatalogQuery("");setNewJob(false);setNotice({text:"Tài khoản đã thay đổi ở tab khác. Không gian và bản nháp của tài khoản trước đã được đóng.",error:true});
+        dirtyProfile.current=false;setProfileDirty(false);setBusy(false);currentUrl.current="/?view=overview";window.history.replaceState({},"",currentUrl.current);
+      }
+      loadedOwner.current=next.user.id;
+      setData(next); setLoadedRevision(previous=>previous+1); setLoadError("");
+    } catch (error) { if(generation===loadGeneration.current)setLoadError(error instanceof Error ? error.message : "Không tải được dữ liệu."); }
+    finally { if(generation===loadGeneration.current)setLoading(false); }
   }, []);
-  useEffect(() => { void load(); const read = () => { if (dirtyProfile.current && !window.confirm("Hồ sơ có thay đổi chưa lưu. Bạn muốn rời trang và bỏ các thay đổi này?")) { window.history.pushState({}, "", currentUrl.current); return; } dirtyProfile.current = false; setProfileDirty(false); currentUrl.current = window.location.pathname + window.location.search; const params = new URLSearchParams(window.location.search); setView(params.get("view") && params.get("view")! in messages.vi ? params.get("view")! : "overview"); setSelectedJob(params.get("job")); setSelectedArtifact(params.get("artifact")||undefined); }; read(); window.addEventListener("popstate", read); window.addEventListener("focus", load); return () => { window.removeEventListener("popstate", read); window.removeEventListener("focus", load); }; }, [load]);
+  useEffect(() => { void load(); const read = () => { const nextUrl=window.location.pathname+window.location.search; const previousParams=new URLSearchParams(currentUrl.current.split("?")[1]||""); const nextParams=new URLSearchParams(window.location.search); const nextView=nextParams.get("view")||"overview"; if((previousParams.get("view")||"overview")===nextView && (nextView!=="jobs" || (previousParams.get("job")===nextParams.get("job") && previousParams.get("artifact")===nextParams.get("artifact")))) { currentUrl.current=nextUrl; return; } if (dirtyProfile.current && !window.confirm("Hồ sơ có thay đổi chưa lưu. Bạn muốn rời trang và bỏ các thay đổi này?")) { window.history.pushState({}, "", currentUrl.current); return; } dirtyProfile.current = false; setProfileDirty(false); currentUrl.current = window.location.pathname + window.location.search; const params = new URLSearchParams(window.location.search); setView(params.get("view") && params.get("view")! in messages.vi ? params.get("view")! : "overview"); setSelectedJob(params.get("job")); setSelectedArtifact(params.get("artifact")||undefined); }; read(); window.addEventListener("popstate", read); window.addEventListener("focus", load); return () => { window.removeEventListener("popstate", read); window.removeEventListener("focus", load); }; }, [load]);
   const activeTasks = data?.tasks.filter(t => t.status === "running" || t.status === "queued") || [];
   const activeTaskIds = activeTasks.map(task => task.id).sort().join(",");
   useEffect(() => {
@@ -58,7 +70,7 @@ export default function WorkspaceApp({ signupMode = "closed", recoveryAvailable 
     const poll = async () => {
       if (document.hidden) { timer=setTimeout(poll,15000); return; }
       try {
-        const response=await fetch(`/api/tasks?ids=${activeTaskIds}`,{cache:"no-store",signal:controller.signal});
+        const response=await fetch(`/api/tasks?ids=${activeTaskIds}`,{cache:"no-store",signal:controller.signal,headers:{"X-Workspace-Owner":data?.user.id||""}});
         if (!response.ok) throw new Error();
         const {tasks}=await response.json();
         setData(previous=>previous?{...previous,tasks:previous.tasks.map(task=>tasks.find((item:Workspace["tasks"][number])=>item.id===task.id)||task)}:previous);
@@ -74,8 +86,9 @@ export default function WorkspaceApp({ signupMode = "closed", recoveryAvailable 
   }, [activeTaskIds, load]);
   useEffect(() => {
     if (!selectedJob || !data) { setDetailJob(null); return; }
-    const controller=new AbortController(); setDetailError(""); setDetailJob(previous=>previous?.id===selectedJob?previous:null);
-    void fetch(`/api/jobs/${selectedJob}`,{cache:"no-store",signal:controller.signal}).then(async response=>{if(!response.ok)throw new Error("Chưa tải được công việc. Công việc có thể đã bị xóa hoặc kết nối đang lỗi.");setDetailJob(await response.json());}).catch(error=>{if(!controller.signal.aborted)setDetailError(error.message);});
+    const controller=new AbortController(); setDetailError(""); setDetailJob(previous=>previous?.id===selectedJob && detailOwner===data.user.id?previous:null);
+    const owner=data.user.id;
+    void fetch(`/api/jobs/${selectedJob}`,{cache:"no-store",signal:controller.signal,headers:{"X-Workspace-Owner":owner}}).then(async response=>{if(!response.ok)throw new Error("Chưa tải được công việc. Công việc có thể đã bị xóa hoặc kết nối đang lỗi.");const detail=await response.json();if(!controller.signal.aborted){setDetailOwner(owner);setDetailJob(detail);}}).catch(error=>{if(!controller.signal.aborted)setDetailError(error.message);});
     return ()=>controller.abort();
   }, [selectedJob,loadedRevision,data?.user.id]);
   useEffect(() => { if (!notice) return; const timer = setTimeout(() => setNotice(null), 7000); return () => clearTimeout(timer); }, [notice]);
@@ -100,13 +113,13 @@ export default function WorkspaceApp({ signupMode = "closed", recoveryAvailable 
     return () => { document.body.style.overflow = previousOverflow; document.removeEventListener("keydown", handleKey); desktop.removeEventListener("change", closeOnDesktop); if (previousFocus.isConnected) previousFocus.focus(); };
   }, [mobileMenu]);
   useEffect(() => { if (!profileDirty) return; const preventLoss = (event: BeforeUnloadEvent) => event.preventDefault(); window.addEventListener("beforeunload", preventLoss); return () => window.removeEventListener("beforeunload", preventLoss); }, [profileDirty]);
-  function navigate(next: string, jobId?: string, artifactId?: string) { if (profileDirty && !window.confirm("Hồ sơ có thay đổi chưa lưu. Bạn muốn rời trang và bỏ các thay đổi này?")) return; setProfileDirty(false); setView(next); setSelectedJob(jobId || null); setSelectedArtifact(artifactId); setQuery(""); setNewJob(false); setMobileMenu(false); currentUrl.current = `/?view=${next}${jobId ? `&job=${jobId}` : ""}${artifactId ? `&artifact=${artifactId}` : ""}`; window.history.pushState({}, "", currentUrl.current); window.scrollTo({ top: 0 }); }
+  function navigate(next: string, jobId?: string, artifactId?: string) { if(next===view && (next!=="jobs" || ((jobId||null)===selectedJob && artifactId===selectedArtifact))){setMobileMenu(false);return;} if (profileDirty && !window.confirm("Hồ sơ có thay đổi chưa lưu. Bạn muốn rời trang và bỏ các thay đổi này?")) return; setProfileDirty(false); setView(next); setSelectedJob(jobId || null); setSelectedArtifact(artifactId); setQuery(""); setNewJob(false); setMobileMenu(false); currentUrl.current = `/?view=${next}${jobId ? `&job=${jobId}` : ""}${artifactId ? `&artifact=${artifactId}` : ""}`; window.history.pushState({}, "", currentUrl.current); window.scrollTo({ top: 0 }); }
   const mutate: Mutate = async (payload, options) => {
     setBusy(true);
     try {
-      const response = await fetch("/api/data", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      const response = await fetch("/api/data", { method: "POST", headers: { "Content-Type": "application/json", "X-Workspace-Owner":data?.user.id || "" }, body: JSON.stringify(payload) });
       const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Thao tác chưa hoàn tất. Vui lòng thử lại.");
+      if (!response.ok) { if(response.status===409)await load(); throw new Error(result.error || "Thao tác chưa hoàn tất. Vui lòng thử lại."); }
       await load();
       setNotice({ text: payload.action === "enqueue" ? "Đã đưa tác vụ vào hàng đợi. Bạn có thể tiếp tục làm việc." : "Đã lưu thay đổi của bạn.", error: false });
       return result;
@@ -119,7 +132,7 @@ export default function WorkspaceApp({ signupMode = "closed", recoveryAvailable 
   if (loading) return <main className="standalone" role="status"><Brand /><div className="loading-line" /><p>Đang mở không gian nghề nghiệp của bạn…</p></main>;
   if (loadError && !data) return <main className="standalone"><Brand /><h1>Chưa kết nối được không gian làm việc</h1><p role="alert">{loadError}</p><button className="button primary" onClick={() => { setLoading(true); void load(); }}>Thử lại</button></main>;
   if (!data) return <Auth onReady={load} signupMode={signupMode} recoveryAvailable={recoveryAvailable} />;
-  const selected = detailJob;
+  const selected = detailOwner===data.user.id ? detailJob : null;
   const currentTitle = messages.vi[view as keyof typeof messages.vi] || "Tổng quan";
   return <div className="app-shell">
     <a className="skip-link" href="#main-content">Đến nội dung chính</a>
@@ -138,7 +151,7 @@ export default function WorkspaceApp({ signupMode = "closed", recoveryAvailable 
     {loadError && <div className="inline-alert error" role="alert">{loadError}<button className="text-button" onClick={load}>Thử lại</button></div>}
     {showHelp && <div className="help-panel"><h3>Bắt đầu với một cơ hội</h3><p>1. Thêm hồ sơ và xác nhận các dữ kiện.</p><p>2. Khám phá việc làm thật hoặc dán JD, rồi lưu cơ hội bạn quan tâm.</p><p>3. Tạo CV, kiểm tra nguồn và xác nhận tải PDF.</p><p>4. Tự gửi hồ sơ, rồi cập nhật trạng thái ứng tuyển.</p><button className="text-button" onClick={() => setShowHelp(false)}>Đã hiểu <Check size={14} /></button></div>}
     {showTasks && <TaskPanel data={data} mutate={mutate} onClose={() => setShowTasks(false)} />}
-    <main id="main-content" className="content" tabIndex={-1}>
+    <main key={data.user.id} id="main-content" className="content" tabIndex={-1}>
       {view === "overview" && <CareerOverview data={data} navigate={navigate} onExplore={explore} onNew={() => { navigate("jobs"); setNewJob(true); }} openJob={openJob} />}
       {view === "catalog" && <JobCatalog key={catalogQuery} data={data} initialQuery={catalogQuery} onSaved={async id => { await load(); openJob(id); }} onPersonal={signOut} />}
       {view === "profile" && <ProfileEditor data={data} mutate={mutate} busy={busy} onUploaded={load} onDirty={setProfileDirty} />}
@@ -159,7 +172,7 @@ function usePagedJobs(data: Workspace, query: string, status: string) {
   useEffect(()=>setPage(1),[query,status]);
   useEffect(()=>{
     const controller=new AbortController(); setLoading(true); setError("");
-    const timer=setTimeout(()=>void fetch(`/api/jobs?page=${page}&q=${encodeURIComponent(query.slice(0,100))}${status!=="all"?`&status=${status}`:""}`,{cache:"no-store",signal:controller.signal}).then(async response=>{if(!response.ok)throw new Error();setResult(await response.json());}).catch(()=>{if(!controller.signal.aborted)setError("Chưa tải được danh sách. Đổi trang hoặc tải lại để thử lại.");}).finally(()=>{if(!controller.signal.aborted)setLoading(false);}),200);
+    const timer=setTimeout(()=>void fetch(`/api/jobs?page=${page}&q=${encodeURIComponent(query.slice(0,100))}${status!=="all"?`&status=${status}`:""}`,{cache:"no-store",signal:controller.signal,headers:{"X-Workspace-Owner":data.user.id}}).then(async response=>{if(!response.ok)throw new Error();const result=await response.json();if(!controller.signal.aborted)setResult(result);}).catch(()=>{if(!controller.signal.aborted)setError("Chưa tải được danh sách. Đổi trang hoặc tải lại để thử lại.");}).finally(()=>{if(!controller.signal.aborted)setLoading(false);}),200);
     return ()=>{clearTimeout(timer);controller.abort();};
   },[page,query,status,data.jobs]);
   return {...result,page,setPage,loading,error};
@@ -202,7 +215,7 @@ function Tracker({ data, query, setQuery, openJob, mutate, busy }: { data: Works
 function Documents({ data, openJob, onJobs }: { data: Workspace; openJob: (id: string, artifactId?:string) => void; onJobs: () => void }) {
   const [page,setPage]=useState(1),[result,setResult]=useState<PageResult<{job:Pick<Job,"id"|"title"|"company">;artifact:ArtifactSummary}>>({items:[],total:data.counts.resumes,page:1,pageSize:20});
   const [loading,setLoading]=useState(true),[error,setError]=useState("");
-  useEffect(()=>{const controller=new AbortController();setLoading(true);setError("");void fetch(`/api/artifacts?kind=resume&page=${page}`,{cache:"no-store",signal:controller.signal}).then(async response=>{if(!response.ok)throw new Error();setResult(await response.json());}).catch(()=>{if(!controller.signal.aborted)setError("Chưa tải được tài liệu. Hãy tải lại để thử lại.");}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});return()=>controller.abort();},[page,data.jobs]);
+  useEffect(()=>{const controller=new AbortController();setLoading(true);setError("");void fetch(`/api/artifacts?kind=resume&page=${page}`,{cache:"no-store",signal:controller.signal}).then(async response=>{if(!response.ok)throw new Error();const result=await response.json();if(!controller.signal.aborted)setResult(result);}).catch(()=>{if(!controller.signal.aborted)setError("Chưa tải được tài liệu. Hãy tải lại để thử lại.");}).finally(()=>{if(!controller.signal.aborted)setLoading(false);});return()=>controller.abort();},[page,data.jobs]);
   const docs=result.items;
   return <><PageHead title="Hồ sơ cho từng cơ hội" description="CV, thư ứng tuyển và email nháp — dựa trên phiên bản hồ sơ bạn đã duyệt." action={<button className="button primary" onClick={onJobs}><Plus size={17} />Chuẩn bị hồ sơ</button>} /><section className="panel">{docs.length ? <div className="document-list">{docs.map(({ job, artifact }) => <button key={artifact.id} className="document-row" onClick={() => openJob(job.id, artifact.id)}><span className="document-icon"><FileText size={24} /></span><span><strong>{job.title}</strong><small>{job.company} · Hồ sơ v{artifact.profileVersion} · {displayDate(artifact.createdAt, true)}</small><span className="document-language">{artifact.language === "en" ? "Mẫu tiếng Anh · giữ nguyên dữ kiện" : "Mẫu tiếng Việt"}{artifact.mode === "demo" ? " · Bản demo" : ""}</span></span><span className="document-state">{artifact.fileReady ? <><Check size={14} />PDF sẵn sàng</> : "Xem bản nháp"}</span><ChevronRight size={18} /></button>)}</div> : <Empty title="Mỗi vị trí xứng đáng một bản CV riêng" text="Mở một công việc đã lưu, chọn “CV & thư” để tạo bản nháp từ dữ kiện đã xác nhận." action={<button className="button secondary" onClick={onJobs}>Chọn công việc <ArrowRight size={16} /></button>} />}</section></>;
 }

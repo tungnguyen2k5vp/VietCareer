@@ -10,6 +10,8 @@ test("server refresh preserves dirty fields; explicit rebase updates unchanged f
   assert.equal(state.draft.headline,"Typing"); assert.equal(state.base.version,1);
   assert.equal(state.incoming?.version,2);
   assert.deepEqual(rebaseProfile(base,draft,server),{...server,headline:"Typing"});
+  const newer = receiveProfile(state, { ...server, id: "v3", version: 3 });
+  assert.equal(receiveProfile(newer, server), newer);
 });
 test("delayed save acknowledgement preserves typing and newer server snapshot", () => {
   const submitted = {...base,headline:"Submitted"};

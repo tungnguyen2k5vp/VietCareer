@@ -40,7 +40,7 @@ export default function JobDetail({ job, data, mutate, busy, onBack, onProfile, 
     const requested = initialArtifactId ?? new URLSearchParams(window.location.search).get("artifact");
     if (!requested || !/^[0-9a-f-]{36}$/iu.test(requested)) return;
     const controller = new AbortController();
-    fetch(`/api/artifacts/${requested}`, { signal: controller.signal }).then(async (response) => {
+    fetch(`/api/artifacts/${requested}`, { signal: controller.signal, headers: { "X-Workspace-Owner": data.user.id } }).then(async (response) => {
       if (!response.ok) throw new Error();
       const result: Artifact = await response.json();
       if (result.jobId !== job.id) throw new Error();
@@ -53,48 +53,48 @@ export default function JobDetail({ job, data, mutate, busy, onBack, onProfile, 
       setTab(({ evaluation: "fit", resume: "resume", interview: "interview" })[result.kind]);
     }).catch(() => { if (!controller.signal.aborted) setArtifactError("Không tải được phiên bản đã chọn."); });
     return () => controller.abort();
-  }, [initialArtifactId, job.id]);
+  }, [initialArtifactId, job.id, data.user.id]);
   useEffect(() => {
     if (tab === "jd" || (!latest && !job.artifactTotal)) return;
     const controller = new AbortController();
     setHistoryError("");
     setHistory(null);
-    fetch(`/api/jobs/${job.id}/artifacts?kind=${kind}&page=${artifactPage}`, { signal: controller.signal }).then(async (response) => {
+    fetch(`/api/jobs/${job.id}/artifacts?kind=${kind}&page=${artifactPage}`, { signal: controller.signal, headers: { "X-Workspace-Owner": data.user.id } }).then(async (response) => {
       if (!response.ok) throw new Error();
       const result: PageResult<ArtifactSummary> = await response.json();
       if (!controller.signal.aborted) setHistory(result);
     }).catch(() => { if (!controller.signal.aborted) setHistoryError("Không tải được các phiên bản khác. Hãy thử tải lại trang."); });
     return () => controller.abort();
-  }, [tab, job.id, kind, artifactPage, job.artifactTotal, latest?.id]);
+  }, [tab, job.id, kind, artifactPage, job.artifactTotal, latest?.id, data.user.id]);
   useEffect(() => {
     if (!selectedArtifact || selectedArtifact === latest?.id || historicalArtifact?.id === selectedArtifact) return;
     const controller = new AbortController();
-    fetch(`/api/artifacts/${selectedArtifact}`, { signal: controller.signal }).then(async (response) => {
+    fetch(`/api/artifacts/${selectedArtifact}`, { signal: controller.signal, headers: { "X-Workspace-Owner": data.user.id } }).then(async (response) => {
       if (!response.ok) throw new Error();
       const result: Artifact = await response.json();
       if (result.jobId !== job.id || result.kind !== kind) throw new Error();
       if (!controller.signal.aborted) setHistoricalArtifact(result);
     }).catch(() => { if (!controller.signal.aborted) setArtifactError("Không tải được phiên bản đã chọn."); });
     return () => controller.abort();
-  }, [selectedArtifact, job.id, kind, latest?.id, historicalArtifact?.id]);
+  }, [selectedArtifact, job.id, kind, latest?.id, historicalArtifact?.id, data.user.id]);
   useEffect(() => {
     if (eventPage === 1) return;
     const controller = new AbortController();
     setEventError("");
-    fetch(`/api/jobs/${job.id}/events?page=${eventPage}`, { signal: controller.signal }).then(async (response) => {
+    fetch(`/api/jobs/${job.id}/events?page=${eventPage}`, { signal: controller.signal, headers: { "X-Workspace-Owner": data.user.id } }).then(async (response) => {
       if (!response.ok) throw new Error();
       const result: PageResult<Job["events"][number]> = await response.json();
       if (!controller.signal.aborted) setEvents(result);
     }).catch(() => { if (!controller.signal.aborted) setEventError("Không tải được lịch sử. Hãy thử tải lại trang."); });
     return () => controller.abort();
-  }, [job.id, eventPage, job.eventTotal]);
+  }, [job.id, eventPage, job.eventTotal, data.user.id]);
   useEffect(() => {
     let active = true; setProfileError("");
     if (!artifact || artifact.profileVersion === data.profile?.version) { setSavedProfile(data.profile); return; }
     setSavedProfile(null);
-    fetch(`/api/profiles/${artifact.profileVersion}`).then(async response => { if (!response.ok) throw new Error(); const result = await response.json(); if (active) setSavedProfile(result); }).catch(() => { if (active) setProfileError("Không tải được dữ kiện của phiên bản hồ sơ này. Hãy thử tải lại trang."); });
+    fetch(`/api/profiles/${artifact.profileVersion}`, { headers: { "X-Workspace-Owner": data.user.id } }).then(async response => { if (!response.ok) throw new Error(); const result = await response.json(); if (active) setSavedProfile(result); }).catch(() => { if (active) setProfileError("Không tải được dữ kiện của phiên bản hồ sơ này. Hãy thử tải lại trang."); });
     return () => { active = false; };
-  }, [artifact?.id, artifact?.profileVersion, data.profile?.id]);
+  }, [artifact?.id, artifact?.profileVersion, data.profile?.id, data.user.id]);
   const profile = artifact?.profileVersion === data.profile?.version ? data.profile :
     savedProfile?.version === artifact?.profileVersion ? savedProfile : null;
   const staleProfileVersion = tab === "fit" && artifact && data.profile?.version !== artifact.profileVersion ? data.profile?.version : null;

@@ -6,7 +6,7 @@ Trạng thái dùng trong checklist: confirmed, already-fixed, not-applicable, n
 
 | Mục | Đối chiếu ban đầu → hiện tại | Sửa và kiểm chứng |
 | --- | --- | --- |
-| A · CI product | confirmed → implemented | product-ci.yml: Node 24/lockfile/types/unit/build/PG/migration/worker/restore/browser/PDF; shared paths; live opt-in mặc định tắt. actionlint qua, SHA action được kiểm tag thật. Chưa chạy GitHub remote. |
+| A · CI product | confirmed → implemented | product-ci.yml: Node 24/lockfile/types/unit/build/PG/migration/worker/restore/browser/PDF; shared paths; live opt-in mặc định tắt. actionlint qua, SHA action được kiểm tag thật. GitHub product CI đã qua: run 47662344735 ở commit 0f97e255. |
 | B1 · Canonical JD | confirmed → implemented | jd-normalization.ts/domain/enqueue: raw riêng, version/hash, prompt/quote cùng canonical snapshot. Unit U+200B, quote giả, idempotency; UI ghi rõ nguồn canonical. |
 | B2 · Preferences | confirmed → implemented | inputs/preferences/profile-editor: hard/soft/unknown, role/location/workMode/relocation/salary cùng tiền tệ/kỳ/gross-net. Unit và browser remote-only/onsite, stale report. |
 | B3 · Nhận xét ứng viên | confirmed → implemented | Schema 2 chỉ nhận lựa chọn nguồn, server dựng nhận xét có kiểm soát và fact nguyên văn. Unit chặn claim ngoài snapshot, quote/nhận xét giả. Legacy có nhãn riêng. |
@@ -39,7 +39,7 @@ Các lệnh thật đã chạy trên bản nâng cấp:
 - test:live: chỉ chạy với HTTP provider fixture, đúng một completion tổng hợp. Model thật: pending-live-verification.
 - Doctor Windows và Linux container qua. Native doctor exit 0, báo riêng cấu hình AI còn thiếu.
 - Rendered desktop 1440×1000, mobile 390×844 và catalog tablet 820×900: evidence, legacy, deep link CV cũ, history trang 2, import cuối tài liệu, focus/overflow; xem ảnh và đo hint contrast ≥4,5:1. Detector bốn file không có regex finding; source scan không thay thế rendered checks.
-- PDF tổng hợp 38 claim/bốn trang: đã xem raster trang đầu/cuối, glyph tiếng Việt và URL dài. Linux fault test dùng image local + source mới và network tắt; không coi là build Compose đầy đủ.
+- PDF tổng hợp 38 claim/bốn trang: đã xem raster trang đầu/cuối, glyph tiếng Việt và URL dài. Linux fault test dùng image local + source mới và network tắt. Sau đó build Dockerfile hiện tại từ dependency lockfile, khởi động Compose với project/volume/ports riêng: migrate 001–011 từ DB rỗng, doctor/ready qua, 11/11 Linux domain/parser/PDF/renderer checks và test:integration/test:browser/test:reliability:browser đều qua. Đã dọn container/volume fixture riêng.
 
 ## Đo hữu hạn
 
@@ -55,10 +55,16 @@ Fixture DB Docker 55433, web 3110/provider 3111 tách DB native 55432. Test ghi 
 
 Trước migration native: pg_ctl xác nhận cluster dừng; cold-copy 2.182 tệp/88.438.373 byte và env vào thư mục ignored product/.local/backups/2026-12-06-pre-reliability. Sau 001–011: giữ nguyên 17 user, 15 profile versions, 66 saved jobs, 20 artifacts, một source document, 21 tasks và 392 catalog jobs. Tài khoản cá nhân sẵn có đăng nhập được, giữ bốn việc đã lưu, không có claim tự tạo. Live/ready đều 200; web production và worker mở lại ở 127.0.0.1:3100. Bản sao và secret không commit.
 
-## Gate còn chờ
+## CI remote và Gate còn chờ
 
-Đạt **dùng thử local có kiểm chứng**, integration-ready cho AI. Chưa xác nhận dùng cá nhân với model thật hay beta đã kiểm chứng: chưa có endpoint/credential và phạm vi chi phí được cấp, recovery mail thật chưa có transport, CI remote và build Compose đầy đủ bản nâng cấp chưa chạy.
+Đạt **dùng thử local có kiểm chứng**, integration-ready cho AI. Chưa xác nhận dùng cá nhân với model thật hay beta đã kiểm chứng: chưa có endpoint/credential và phạm vi chi phí được cấp, recovery mail thật chưa có transport. GitHub product CI và Compose hiện tại đã qua.
 
 CV/nhận xét dùng fact nguyên văn; link model đề xuất cần người dùng đối chiếu, không tự chứng minh đáp ứng kỹ năng. Role so tên chính xác; relocation/lương thiếu nguồn giữ unknown. Chưa bật dịch/diễn đạt tự do. Playwright launch/PID discovery có timeout hữu hạn; fault injection tập trung PDF đang chạy. Không bảo đảm exactly-once provider khi crash; reservation gửi đi không được mặc định tính 0.
 
 Hướng dẫn cài/chạy/budget/signup/backup/restore và API: [product/README.md](../product/README.md). Hợp đồng và phạm vi AI: [AI_CONTRACTS.md](AI_CONTRACTS.md). Không lấy fixture làm bằng chứng model thật.
+
+GitHub product CI: https://github.com/tungnguyen2k5vp/VietCareer/actions/runs/47662344735 — success, gồm types/unit/build/migration/worker/pg_dump-restore/API/auth/browser/catalog. Live smoke được skipped đúng mặc định. Run đầu 47660658706 phát hiện thứ tự gán biến shell làm URL restore thành tên DB không tồn tại; đã sửa thứ tự ở 0f97e255 và chạy lại thành công. Upstream PR triage/labeler báo startup_failure, Dependency Review báo Forbidden từ API dependency graph; các automation upstream này ngoài phạm vi product và chưa được cấu hình lại. Không coi toàn bộ PR checks là xanh.
+
+Rà soát cuối phát hiện thêm ranh giới tài khoản của tab cũ và phản hồi workspace đến muộn. Sửa bằng remount nội dung theo owner, reset/gate detail khi đổi owner, request generation cho workspace, version incoming tăng đơn điệu và X-Workspace-Owner làm precondition (không thay session authorization). Sau 409 tự tải snapshot mới; lỗi mạng có nút tải phiên bản máy chủ giữ draft. Điều hướng cùng màn hình không xóa cờ dirty. Browser bổ sung kiểm tài khoản A/B cùng số version, save trước focus, request out-of-order và same-view navigation.
+
+Upgrade regression gate upstream còn dừng trước test vì fork origin không có release tag là ancestor của HEAD; không sửa gate upstream hoặc phát hành tag giả để làm xanh.

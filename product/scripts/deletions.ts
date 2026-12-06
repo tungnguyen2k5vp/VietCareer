@@ -20,12 +20,12 @@ if (!file || extra || (action !== "export" && action !== "replay")) {
       const contents = JSON.stringify(journal);
       if (Buffer.byteLength(contents) > maxBytes) throw new Error("Journal is too large");
       await writeFile(file, contents, { encoding: "utf8", mode: 0o600, flag: "wx", flush: true });
-      console.log(`Deletion journal saved (${journal.accounts.length} accounts, ${journal.documents.length} documents).`);
+      console.log(`Deletion journal saved (${journal.accounts.length} accounts, ${journal.documents.length} documents, ${journal.jobs.length} saved jobs).`);
     } else {
       if ((await stat(file)).size > maxBytes) throw new Error("Journal is too large");
       const journal = deletionJournal.parse(JSON.parse(await readFile(file, "utf8")));
       await replayDeletions(journal);
-      console.log(`Deletion journal replayed (${journal.accounts.length} account entries, ${journal.documents.length} document entries).`);
+      console.log(`Deletion journal replayed (${journal.accounts.length} account entries, ${journal.documents.length} document entries, ${journal.jobs.length} saved job entries).`);
     }
   } catch {
     console.error("Deletion journal operation failed. Check the migrated database, file path and journal format.");

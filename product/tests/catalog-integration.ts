@@ -4,6 +4,7 @@ import type { CatalogItem } from "../src/lib/catalog";
 import type { Job, Workspace } from "../src/lib/contracts";
 import { db } from "../src/lib/db";
 import { jobHash } from "../src/lib/inputs";
+import { requireTestDatabase } from "./test-database";
 
 const origin = new URL(process.env.BETTER_AUTH_URL ?? "http://127.0.0.1:3100").origin;
 const owners: string[] = [];
@@ -19,18 +20,18 @@ async function json<T>(response: Response) {
   return result as T;
 }
 
-async function signup() {
-  const response = await api("/api/auth/sign-up/email", "", { name: "Catalog tester", email: randomUUID() + "@example.com", password: randomUUID() });
+async function signup(demo = false) {
+  const response = await (demo ? api("/api/demo", "", {}) : api("/api/auth/sign-up/email", "", { name: "Catalog tester", email: randomUUID() + "@example.com", password: randomUUID() }));
   const { user } = await json<{ user: { id: string } }>(response);
   owners.push(user.id);
   return response.headers.getSetCookie().map((value) => value.split(";")[0]).join("; ");
 }
 
 try {
+  await requireTestDatabase();
   assert.equal((await api("/api/catalog")).status, 401);
   const live = await signup();
-  const demo = await signup();
-  await json(await api("/api/data", demo, { action: "demo" }));
+  const demo = await signup(true);
   const list = await json<{ jobs: CatalogItem[]; total: number; sources: { health: string }[] }>(await api("/api/catalog", demo));
   assert.ok(list.total > 0, "Populate the catalog before running this check");
   assert.ok(list.sources.some(({ health }) => health === "healthy"));

@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import { chromium, type Page } from "playwright";
-import type { Workspace } from "../src/lib/contracts";
+import type { Artifact, ArtifactSummary, Job, PageResult, Workspace } from "../src/lib/contracts";
+import { db } from "../src/lib/db";
+import { requireTestDatabase } from "./test-database";
+
+await requireTestDatabase().finally(() => process.env.DATABASE_URL && db().end());
 
 const baseURL = process.env.BETTER_AUTH_URL || "http://127.0.0.1:3100";
 const screenshotDir = ".local/screenshots";
@@ -87,7 +91,9 @@ try {
     desktop.getByRole("button", { name: "Tải CV PDF" }).click(),
   ]);
   assert.equal((await readFile((await pdf.path())!)).subarray(0, 5).toString(), "%PDF-");
-  const artifact = (await workspace(desktop)).jobs.find((job) => job.id === demoJob.id)?.artifacts.find((entry) => entry.kind === "resume");
+  const detail = await desktop.request.get(`/api/jobs/${demoJob.id}`);
+  assert.equal(detail.status(), 200);
+  const artifact = ((await detail.json()) as Job).artifacts.find((entry) => entry.kind === "resume");
   assert.ok(artifact);
   assert.equal(artifact.mode, "demo");
   assert.ok("bullets" in artifact.data && artifact.data.bullets.length > 1);
@@ -97,11 +103,19 @@ try {
   await desktop.getByRole("button", { name: "Lưu thành bản CV mới" }).click();
   await desktop.getByRole("combobox", { name: /Chọn phiên bản tài liệu/ }).locator("option").nth(1)
     .waitFor({ state: "attached", timeout: 60000 });
-  const revisions = (await workspace(desktop)).jobs.find((job) => job.id === demoJob.id)?.artifacts.filter((entry) => entry.kind === "resume") ?? [];
-  const edited = revisions.find((entry) => entry.id !== artifact.id);
-  assert.ok(edited && "bullets" in edited.data);
+  const history = await desktop.request.get(`/api/jobs/${demoJob.id}/artifacts?kind=resume`);
+  assert.equal(history.status(), 200);
+  const revisions = ((await history.json()) as PageResult<ArtifactSummary>).items;
+  const editedSummary = revisions.find((entry) => entry.id !== artifact.id);
+  assert.ok(editedSummary && revisions.some((entry) => entry.id === artifact.id));
+  const editedResponse = await desktop.request.get(`/api/artifacts/${editedSummary.id}`);
+  assert.equal(editedResponse.status(), 200);
+  const edited: Artifact = await editedResponse.json();
+  assert.ok("bullets" in edited.data);
   assert.deepEqual(edited.data.bullets[0], artifact.data.bullets[1]);
-  assert.deepEqual(revisions.find((entry) => entry.id === artifact.id)?.data, artifact.data);
+  const originalResponse = await desktop.request.get(`/api/artifacts/${artifact.id}`);
+  assert.equal(originalResponse.status(), 200);
+  assert.deepEqual(((await originalResponse.json()) as Artifact).data, artifact.data);
 
   await desktop.getByRole("button", { name: "Phỏng vấn", exact: true }).click();
   await desktop.getByRole("button", { name: "Chuẩn bị câu hỏi", exact: true }).click();
@@ -177,6 +191,8 @@ try {
   await mobile.reload();
   const proposals = mobile.getByRole("button", { name: "Xem dữ kiện đề xuất" });
   await proposals.click({ timeout: 30000 });
+  await mobile.getByRole("checkbox", { name: sourceText }).check();
+  await mobile.getByRole("button", { name: "Thêm 1 đoạn được chọn", exact: true }).click();
   const proposed = mobile.getByLabel("Nội dung dữ kiện 2");
   assert.equal(await proposed.inputValue(), sourceText);
   const proposedConfirmation = mobile.getByRole("checkbox", { name: /Tôi đã xem và xác nhận/ }).nth(1);

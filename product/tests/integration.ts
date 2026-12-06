@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as wait } from "node:timers/promises";
 import type { Artifact, Claim, Job, Profile, SourceDocument, Task, Workspace } from "../src/lib/contracts";
 import { db, transaction } from "../src/lib/db";
+import { requireTestDatabase } from "./test-database";
 
 const origin = new URL(process.env.BETTER_AUTH_URL ?? "http://127.0.0.1:3100").origin;
 const accounts: { cookie: string; owner: string }[] = [];
@@ -21,8 +22,9 @@ async function json<T>(response: Response, status = 200): Promise<T> {
   return body as T;
 }
 
-async function signup() {
-  const response = await api("/api/auth/sign-up/email", undefined, { name: "Ứng viên kiểm thử", email: `${randomUUID()}@example.com`, password: randomUUID() });
+async function signup(demo = false) {
+  const response = await (demo ? api("/api/demo", undefined, {}) :
+    api("/api/auth/sign-up/email", undefined, { name: "Ứng viên kiểm thử", email: `${randomUUID()}@example.com`, password: randomUUID() }));
   const body = await json<{ user: { id: string; emailVerified: boolean } }>(response);
   assert.equal(body.user.emailVerified, false);
   const cookie = response.headers.getSetCookie().map((entry) => entry.split(";")[0]).join("; ");
@@ -44,9 +46,8 @@ async function completion(cookie: string, id: string) {
     const task = data.tasks.find((item) => item.id === id);
     if (task?.status === "failed") assert.fail(task.error);
     if (task?.status === "completed") {
-      const artifact = data.jobs.flatMap((job) => job.artifacts).find(({ id }) => id === task.resultId);
-      assert.ok(artifact, "Completed task must have an artifact");
-      return artifact;
+      assert.ok(task.resultId, "Completed task must have an artifact");
+      return json<Artifact>(await api(`/api/artifacts/${task.resultId}`, cookie));
     }
     await wait(500);
   }
@@ -69,10 +70,10 @@ async function completedSource(cookie: string, id: string) {
 }
 
 try {
+  await requireTestDatabase();
   assert.equal((await api("/api/workspace")).status, 401);
-  const [a, b, c] = await Promise.all([signup(), signup(), signup()]);
+  const [a, b, c] = await Promise.all([signup(true), signup(true), signup()]);
   assert.equal((await api("/api/data", a.cookie, { action: "demo" }, "https://example.invalid")).status, 403);
-  await Promise.all([json(await act(a.cookie, "demo")), json(await act(b.cookie, "demo"))]);
   const [first, second] = await Promise.all([workspace(a.cookie), workspace(b.cookie)]);
   assert.equal(first.mode, "demo");
   assert.equal(first.jobs.length, 5);
@@ -145,15 +146,15 @@ try {
   assert.equal((await api(downloadUrl, b.cookie)).status, 404);
   const advanced = await json<{ job: Job }>(await act(a.cookie, "update_job", { id: work.id, version: updated.job.version, status: "Interview", artifactId: resume.id }));
   assert.equal(advanced.job.submittedAt, updated.job.submittedAt);
-  const tracked = (await workspace(a.cookie)).jobs.find(({ id }) => id === work.id);
+  const tracked = await json<Job>(await api(`/api/jobs/${work.id}`, a.cookie));
   assert.equal(tracked?.events.find(({ to }) => to === "Interview")?.artifactId, resume.id);
 
   const restartedTaskId = randomUUID();
   await transaction(async (client) => {
     await client.query("SELECT owner_id FROM workspace_settings WHERE owner_id=$1 FOR UPDATE", [b.owner]);
     const { rows: [expired] } = await client.query<{ input_hash: string }>(`INSERT INTO task_run(owner_id,id,job_id,profile_version,kind,idempotency_key,input,input_hash,
-      status,attempt,lease_token,lease_until) SELECT owner_id,$3,job_id,profile_version,'evaluate_fit',$3::uuid::text,input,input_hash,
-      'running',1,$4,now()-interval '1 second' FROM task_run WHERE owner_id=$1 AND id=$2 RETURNING input_hash`,
+      status,attempt,lease_token,lease_until,execution_deadline) SELECT owner_id,$3,job_id,profile_version,'evaluate_fit',$3::uuid::text,input,input_hash,
+      'running',1,$4,now()-interval '1 second',now()+interval '30 seconds' FROM task_run WHERE owner_id=$1 AND id=$2 RETURNING input_hash`,
     [b.owner, z.task.id, restartedTaskId, randomUUID()]);
     await client.query(`INSERT INTO usage_ledger(owner_id,task_id,attempt,provider,model,input_hash) VALUES($1,$2,1,'demo','fixture',$3)`,
       [b.owner, restartedTaskId, expired.input_hash]);
@@ -161,7 +162,8 @@ try {
   await completion(b.cookie, restartedTaskId);
   assert.equal((await workspace(b.cookie)).tasks.find(({ id }) => id === restartedTaskId)?.attempt, 2);
   const { rows: attemptLogs } = await db().query<{ outcome: string }>("SELECT outcome FROM usage_ledger WHERE owner_id=$1 AND task_id=$2 ORDER BY attempt", [b.owner, restartedTaskId]);
-  assert.deepEqual(attemptLogs.map(({ outcome }) => outcome), ["lease_expired", "completed"]);
+  assert.deepEqual(attemptLogs.map(({ outcome }) => outcome), ["lease_expired"]);
+  assert.deepEqual(await json(await api(`/api/tasks?ids=${restartedTaskId}`, a.cookie)), { tasks: [] });
 
   const cancelledTaskId = randomUUID();
   await transaction(async (client) => {
@@ -214,7 +216,7 @@ try {
   assert.equal((await workspace(c.cookie)).profile, null);
   assert.equal((await api(`/api/sources/${uploaded.document.id}`, a.cookie)).status, 404);
   assert.equal((await api(`/api/sources/${uploaded.document.id}`, c.cookie)).status, 200);
-  assert.equal((await act(c.cookie, "demo")).status, 409);
+  assert.equal((await api("/api/demo", c.cookie, {})).status, 409);
   const reviewed = await json<{ profile: Profile }>(await act(c.cookie, "save_profile", { profile: { ...sample, claims: uploaded.claims.map((claim, index) => ({ ...claim, text: index === 0 ? "Tôi đã dùng TypeScript và React." : claim.text, confirmed: true })) } }));
   assert.equal(reviewed.profile.claims[0].source, "user_stated");
   assert.equal(reviewed.profile.claims[0].sourceId, uploaded.document.id);
@@ -222,6 +224,13 @@ try {
   if (!(await workspace(c.cookie)).ai.ready) {
     assert.equal((await act(c.cookie, "enqueue", taskInput(liveJob.job.id, reviewed.profile.version, "evaluate_fit"))).status, 503);
     assert.ok(!(await workspace(c.cookie)).tasks.some(({ kind }) => kind === "evaluate_fit"));
+  } else {
+    const evaluation = await json<{ task: Task }>(await act(c.cookie, "enqueue", taskInput(liveJob.job.id, reviewed.profile.version, "evaluate_fit")));
+    const evaluated = await completion(c.cookie, evaluation.task.id);
+    assert.equal(evaluated.mode, "live");
+    assert.ok("requirements" in evaluated.data && evaluated.data.requirements.some(({ quote }) => quote === "Sử dụng TypeScript."));
+    assert.equal((await api(`/api/artifacts/${evaluated.id}`, a.cookie)).status, 404);
+    assert.equal((await api(`/api/jobs/${liveJob.job.id}/artifacts`, a.cookie)).status, 404);
   }
   const deleted = await json<{ deleted: boolean }>(await act(c.cookie, "delete_document", { id: uploaded.document.id, deleteClaims: false }));
   assert.equal(deleted.deleted, true);
@@ -250,7 +259,17 @@ try {
   assert.ok(!artifacts.some(({ id }) => id === resume.id));
   await db().query(`INSERT INTO daily_usage(owner_id,day,attempts) VALUES($1,(now() AT TIME ZONE 'UTC')::date,20)
     ON CONFLICT(owner_id,day) DO UPDATE SET attempts=20`, [b.owner]);
+  const demoWithProviderExhausted = await json<{ task: Task }>(
+    await act(b.cookie, "enqueue", taskInput(peer.id, second.profile.version, "evaluate_fit")));
+  assert.equal((await completion(b.cookie, demoWithProviderExhausted.task.id)).mode, "demo");
+  await db().query(`UPDATE demo_daily_usage SET attempts=20 WHERE owner_id=$1`, [b.owner]);
+  assert.equal((await workspace(b.cookie)).usage.attempts, 20);
   assert.equal((await act(b.cookie, "enqueue", taskInput(peer.id, second.profile.version, "evaluate_fit"))).status, 429);
+  if (after.ai.ready && after.profile) {
+    await db().query(`INSERT INTO daily_usage(owner_id,day,attempts) VALUES($1,(now() AT TIME ZONE 'UTC')::date,20)
+      ON CONFLICT(owner_id,day) DO UPDATE SET attempts=20`, [c.owner]);
+    assert.equal((await act(c.cookie, "enqueue", taskInput(liveJob.job.id, after.profile.version, "evaluate_fit"))).status, 429);
+  }
   console.log("Integration passed: sessions, CSRF, demo isolation, immutable versions, idempotency, mutable tracker, PDF and source ownership, and deletion.");
 } finally {
   for (const account of accounts) {

@@ -1,0 +1,138 @@
+name: VietCareer product CI
+
+on:
+  pull_request:
+    paths: &product-paths
+      - 'product/**'
+      - 'compose.yaml'
+      - 'package.json'
+      - 'posting-guard.mjs'
+      - 'path-resolver.mjs'
+      - 'url-key.mjs'
+      - 'himalayas-posting.mjs'
+      - 'user-agent.mjs'
+      - 'lib/**'
+      - 'providers/**'
+      - 'data-static/**'
+      - '.github/workflows/product-ci.yml'
+  push:
+    branches: [main]
+    paths: *product-paths
+  workflow_dispatch:
+    inputs:
+      live_smoke:
+        description: 'Run one paid-model smoke request using the configured repository endpoint'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  product:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: product
+    services:
+      postgres:
+        image: postgres:18.4-alpine
+        env:
+          POSTGRES_USER: vietcareer_test
+          POSTGRES_PASSWORD: fixture-only
+          POSTGRES_DB: vietcareer_test
+        ports: ['127.0.0.1:55433:5432']
+        options: >-
+          --health-cmd "pg_isready -U vietcareer_test -d vietcareer_test"
+          --health-interval 3s --health-timeout 3s --health-retries 15
+    env:
+      DATABASE_URL: postgresql://vietcareer_test:fixture-only@127.0.0.1:55433/vietcareer_test
+      BETTER_AUTH_SECRET: only-a-synthetic-ci-fixture-secret-never-reuse
+      BETTER_AUTH_URL: http://127.0.0.1:3110
+      SIGNUP_MODE: open
+      VC_TEST_DATABASE: '1'
+      VC_PDF_TEST: '1'
+      AI_BASE_URL: http://127.0.0.1:3111/v1
+      AI_MODEL: fixture
+      AI_OUTPUT_TOKEN_PARAM: max_tokens
+      CAREER_OPS_NO_DNS_CACHE: '1'
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: product/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - run: npm run build
+      - name: Migrations, failure recovery and restore
+        env:
+          VC_FIXTURE_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          npm run db:migrate
+          npm run db:migrate
+          for suffix in legacy worker backup restored; do
+            docker exec "$VC_FIXTURE_PG_CONTAINER" createdb -U vietcareer_test "vietcareer_test_${suffix}"
+          done
+          DATABASE_URL="${DATABASE_URL}_legacy" npm run test:migration
+          DATABASE_URL="${DATABASE_URL}_worker" npm run db:migrate
+          DATABASE_URL="${DATABASE_URL}_worker" npm run test:worker
+          DATABASE_URL="${DATABASE_URL}_backup" npm run db:migrate
+          DATABASE_URL="${DATABASE_URL}_backup" VC_RESTORE_DATABASE_URL="${DATABASE_URL}_restored" npm run test:restore:pg
+      - name: Product API, worker, auth and browser
+        run: |
+          mkdir -p .local
+          node tests/fixture-provider.mjs > .local/fixture.log 2>&1 &
+          fixture=$!
+          node --import tsx scripts/worker.ts > .local/worker.log 2>&1 &
+          worker=$!
+          node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3110 > .local/web.log 2>&1 &
+          web=$!
+          trap 'kill "$web" "$worker" "$fixture" 2>/dev/null || true' EXIT
+          curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 2 --max-time 4 "$BETTER_AUTH_URL/api/health/ready"
+          npm run doctor
+          npm run test:auth
+          npm run test:pagination
+          npm run test:read-model
+          npm run test:integration
+          npm run test:browser
+          npm run test:reliability:browser
+          npm run test:catalog:seed
+          npm run test:catalog
+          npm run test:catalog:browser
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: product-fixture-diagnostics
+          path: |
+            product/.local/*.log
+            product/.local/screenshots
+  live-smoke:
+    if: github.event_name == 'workflow_dispatch' && inputs.live_smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: product
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run test:live
+        env:
+          VC_LIVE_MODEL_TEST: '1'
+          AI_BASE_URL: ${{ vars.VC_LIVE_AI_BASE_URL }}
+          AI_MODEL: ${{ vars.VC_LIVE_AI_MODEL }}
+          AI_OUTPUT_TOKEN_PARAM: ${{ vars.VC_LIVE_AI_OUTPUT_TOKEN_PARAM }}
+          AI_API_KEY: ${{ secrets.VC_LIVE_AI_KEY }}

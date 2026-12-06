@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import EmbeddedPostgres from "embedded-postgres";
 
-const databaseDir = resolve(".local/postgres");
+const databaseDir = resolve(process.env.VC_DATA_DIR ?? ".local", "postgres");
 const user = "vietcareer";
 const database = "vietcareer";
 const port = 55432;

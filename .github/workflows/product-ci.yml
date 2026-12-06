@@ -85,7 +85,7 @@ jobs:
           DATABASE_URL="${DATABASE_URL}_worker" npm run db:migrate
           DATABASE_URL="${DATABASE_URL}_worker" npm run test:worker
           DATABASE_URL="${DATABASE_URL}_backup" npm run db:migrate
-          DATABASE_URL="${DATABASE_URL}_backup" VC_RESTORE_DATABASE_URL="${DATABASE_URL}_restored" npm run test:restore:pg
+          VC_RESTORE_DATABASE_URL="${DATABASE_URL}_restored" DATABASE_URL="${DATABASE_URL}_backup" npm run test:restore:pg
       - name: Product API, worker, auth and browser
         run: |
           mkdir -p .local

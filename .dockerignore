@@ -47,3 +47,13 @@ templates/cover-*.html
 web/.next
 dashboard/career-dashboard
 dashboard/career-dashboard.exe
+
+# VietCareer AI builds also use the repository root as context.
+product/.env*
+product/.local
+product/.next
+product/uploads
+product/exports
+product/logs
+product/tmp
+**/*.dump

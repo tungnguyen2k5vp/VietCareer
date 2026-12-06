@@ -1,0 +1,66 @@
+name: vietcareer-ai
+
+x-app: &app
+  image: vietcareer-ai:local
+  build:
+    context: .
+    dockerfile: product/Dockerfile
+  environment:
+    DATABASE_URL: postgresql://vietcareer:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in product/.env.local}@db:5432/vietcareer
+    BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET in product/.env.local}
+    BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://127.0.0.1:3100}
+    AI_BASE_URL: ${AI_BASE_URL:-}
+    AI_API_KEY: ${AI_API_KEY:-}
+    AI_MODEL: ${AI_MODEL:-}
+    CAREERVIET_ENABLED: ${CAREERVIET_ENABLED:-0}
+    CAREER_OPS_NO_DNS_CACHE: '1'
+  networks: [database, egress]
+  init: true
+
+services:
+  db:
+    image: postgres:18.4-alpine
+    command: [postgres, -c, TimeZone=UTC]
+    environment:
+      POSTGRES_USER: vietcareer
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in product/.env.local}
+      POSTGRES_DB: vietcareer
+    volumes:
+      - postgres:/var/lib/postgresql
+    networks: [database]
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U vietcareer -d vietcareer']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+  migrate:
+    <<: *app
+    command: [npm, run, 'db:migrate']
+    depends_on:
+      db:
+        condition: service_healthy
+  web:
+    <<: *app
+    command: [npm, start]
+    ports:
+      - '127.0.0.1:3100:3100'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+  worker:
+    <<: *app
+    command: [node, --import, tsx, scripts/worker.ts]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+networks:
+  database:
+    internal: true
+  egress:
+
+volumes:
+  postgres:

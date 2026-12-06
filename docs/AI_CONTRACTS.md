@@ -1,0 +1,11 @@
+# Hợp đồng AI
+
+Tác vụ `evaluate_fit`, `tailor_resume` và `prepare_interview` nhận profile version và JD snapshot từ worker. Cả ba dùng prompt phiên bản `vc-1.0`. Server hỗ trợ một giao thức OpenAI-compatible `/v1`; dùng `AI_BASE_URL`, `AI_MODEL` và `AI_API_KEY` khi dịch vụ yêu cầu. Kiểm tra sẵn sàng bằng `GET /models` và so khớp ID cấu hình, không gọi completion khi kiểm tra. Endpoint do quản trị cấu hình. Ollama local có thể dùng địa chỉ loopback hoặc hostname container `ollama` kèm `/v1`.
+
+- **Đánh giá.** Zod kiểm cấu trúc, quote phải có nguyên văn trong JD, claim ID phải có trong bản hồ sơ đã xác nhận. Rubric `vc-1.0` giữ thang số nguyên 1–5 và tách điểm khỏi mức chắc chắn, khuyến nghị và trạng thái nguồn. Adapter chưa tự kết luận blocker; thông tin thiếu cần hỏi lại. Demo dùng giao từ khóa và đánh dấu đối chiếu cần review, giới hạn tối đa 3/5. Demo trả điểm rỗng khi thiếu hồ sơ hoặc yêu cầu đủ văn bản.
+- **CV.** Model chỉ chọn ID đã xác nhận. Nội dung bullet được lấy nguyên văn từ profile; renderer kiểm lại nội dung và ID trước khi xuất. Nhãn tiêu đề có tiếng Việt/Anh; tiếng của dữ kiện giữ nguyên cho tới khi người dùng bổ sung dữ kiện đã duyệt bằng tiếng mong muốn. Thư và email là bản nháp trung tính từ mẫu. Không có bước tự gửi.
+- **Phỏng vấn.** Mô hình tạo câu hỏi kèm ID, hệ thống gợi ý STAR và hiện dữ kiện đã xác nhận. Ghi chú và câu trả lời luyện tập không tự ghi vào hồ sơ.
+
+JD được lọc bằng posting guard upstream và gửi dưới dạng dữ liệu JSON. Provider nhận nội dung JD và các claim đã xác nhận phục vụ kết quả. Không cấp tool hoặc nhúng API key vào nội dung. Redirect bị từ chối, thời gian và phản hồi có giới hạn. JSON lỗi bị trả lỗi tường minh. Mỗi lần gọi live báo token đã có hoặc `null`, kể cả khi lỗi. Demo là chế độ riêng. Không chuyển sang demo sau lỗi live.
+
+Kiểm chứng HTTP qua provider giả lập trên loopback, bao gồm readiness, claim sai phạm vi, JSON sai, timeout và ledger token. Chưa chạy model thật. Bộ kiểm PDF chạy Chromium với CV năm trang, kiểm văn bản tiếng Việt và thứ tự đọc, và đối chiếu ảnh raster trang đầu cùng trang cuối. PDF đầu vào có giới hạn 5 MB, 40 trang, 120.000 ký tự và 12 giây; giới hạn thời gian chạy trên parser trong cùng process là cooperative.

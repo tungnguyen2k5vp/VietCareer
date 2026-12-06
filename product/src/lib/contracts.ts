@@ -1,0 +1,17 @@
+export type Mode = "demo" | "live";
+export const statuses = ["Saved", "Preparing", "Applied", "Screening", "Interview", "Offer", "Rejected", "Withdrawn", "Archived"] as const;
+export type ApplicationStatus = typeof statuses[number];
+export type Claim = { id: string; kind: string; text: string; source: "user_stated" | "document"; sourceId?: string; quote?: string; confirmed: boolean };
+export type Profile = { id: string; version: number; displayName: string; email: string; phone: string; location: string; headline: string; targetRole: string; workPreference: string; salaryExpectation: string; links: string; claims: Claim[]; createdAt: string };
+export type Requirement = { quote: string; importance: "required" | "preferred" | "inferred"; status: "supported" | "partial" | "not_in_profile" | "conflicting" | "unknown"; claimIds: string[]; explanation: string; confidence: "low" | "medium" | "high" };
+export type Evaluation = { score: number | null; rubricVersion: string; summary: string; requirements: Requirement[]; strengths: string[]; gaps: string[]; unknowns: string[]; blockers: string[]; recruiterQuestions: string[]; resumeAdvice: string[]; recommendation: string };
+export type ResumeBullet = { text: string; claimIds: string[] };
+export type Resume = { language: "vi" | "en"; title: string; summary: string; bullets: ResumeBullet[]; warnings: string[]; coverLetter: string; emailDraft: string };
+export type Interview = { questions: { question: string; guidance: string; claimIds: string[] }[]; recruiterQuestions: string[]; notes?: string };
+export type Artifact = { id: string; kind: "evaluation" | "resume" | "interview"; jobId: string; profileVersion: number; mode: Mode; data: Evaluation | Resume | Interview; createdAt: string; fileReady?: boolean };
+export type Job = { id: string; title: string; company: string; description: string; url: string; locationRaw: string; workMode: string; salaryRaw: string; salary?: Record<string, unknown>; liveness: "active" | "expired" | "unknown"; contentHash: string; status: ApplicationStatus; notes: string; version: number; createdAt: string; updatedAt: string; submittedAt?: string | null; artifacts: Artifact[]; events: { id: string; from: string | null; to: string; note: string; createdAt: string; artifactId?: string | null }[] };
+export type TaskKind = "evaluate_fit" | "tailor_resume" | "prepare_interview" | "extract_profile";
+export type Task = { id: string; kind: TaskKind; jobId: string; documentId?: string; status: "queued" | "running" | "completed" | "failed" | "cancelled"; attempt: number; error?: string; createdAt: string; resultId?: string };
+export type SourceInfo = { id: string; name: string; capability: string; health: string; checkedAt: string | null; scope: string; limitations: string };
+export type SourceDocument = { id: string; name: string; contentType: string; createdAt: string; parseStatus?: Task["status"]; error?: string };
+export type Workspace = { user: { id: string; name: string; email: string }; mode: Mode; profile: Profile | null; profileVersions: { id: string; version: number; createdAt: string }[]; jobs: Job[]; tasks: Task[]; documents: SourceDocument[]; sources: SourceInfo[]; ai: { ready: boolean; provider: string; model: string; message: string }; usage: { attempts: number; limit: number; cost: null | number } };

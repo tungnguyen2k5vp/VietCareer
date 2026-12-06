@@ -1,0 +1,1 @@
+export default function NotFound() { return <main className="standalone"><h1>Không tìm thấy trang này</h1><p>Liên kết có thể đã thay đổi.</p><a className="button primary" href="/">Về không gian làm việc</a></main>; }

@@ -3,9 +3,10 @@ import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
 import { db } from "../src/lib/db";
+import { auth } from "../src/lib/auth";
 import { requireTestDatabase } from "./test-database";
 
-await requireTestDatabase().finally(() => db().end());
+await requireTestDatabase();
 const baseURL = process.env.BETTER_AUTH_URL!;
 const browser = await chromium.launch();
 const context = await browser.newContext({ baseURL, viewport: { width: 1440, height: 1000 } });
@@ -19,9 +20,13 @@ const metadata = () => ({ enabled: true, connections: [
   { id: second, label: "cung-email-workspace-business@example.invalid", registration: "workspaceB", connected: true, planAllowed: false, model: "", active: false },
 ] });
 try {
-  const signup = await context.request.post("/api/auth/sign-up/email", { headers: { origin: baseURL }, data: { name: "Fixture ChatGPT", email, password } });
-  assert.equal(signup.status(), 200);
+  // Provision the fixture internally so this suite does not spend the shared HTTP signup allowance.
+  const signup = await auth().api.signUpEmail({ headers: new Headers({ origin: baseURL }),
+    body: { name: "Fixture ChatGPT", email, password }, asResponse: true });
+  assert.equal(signup.status, 200);
   const user = (await signup.json()).user;
+  const login = await context.request.post("/api/auth/sign-in/email", { headers: { origin: baseURL }, data: { email, password } });
+  assert.equal(login.status(), 200);
   await page.goto("/?view=settings");
   await page.getByRole("button", { name: "Continue with ChatGPT", exact: true }).waitFor();
   const connect = await context.request.post("/api/chatgpt", { headers: { origin: baseURL, "X-Workspace-Owner": user.id }, data: { action: "connect" } });
@@ -87,4 +92,5 @@ try {
 } finally {
   await context.request.post("/api/data", { headers: { origin: baseURL }, data: { action: "delete_account", confirmed: true } }).catch(() => undefined);
   await browser.close();
+  await db().end();
 }

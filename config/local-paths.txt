@@ -1,0 +1,7 @@
+# VietCareer files owned by this fork and preserved by Career-Ops updates.
+.impeccable/surfaces/workspace.md
+DESIGN.md
+PRODUCT.md
+README.career-ops.md
+compose.yaml
+product/

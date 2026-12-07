@@ -1,0 +1,5 @@
+import { authenticated, reply } from "@/lib/http";
+import { id } from "@/lib/inputs";
+import { jobDetail } from "@/lib/store";
+export const GET = (request: Request, { params }: { params: Promise<{ id: string }> }) => authenticated(request, async (user) =>
+  reply(await jobDetail(user.id, id.parse((await params).id))));

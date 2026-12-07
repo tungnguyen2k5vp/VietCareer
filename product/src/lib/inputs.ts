@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { statuses } from "./contracts";
+import { salaryPeriods, statuses, workModes } from "./contracts";
 
 const text = (max: number) => z.string().trim().max(max);
 export const id = z.uuid();
@@ -11,17 +11,32 @@ const claim = z.object({
   quote: text(1500).optional(), confirmed: z.boolean(),
 });
 
+const preferenceList = <T extends z.ZodType>(value: T) => z.strictObject({
+  values: z.array(value).min(1).max(10), required: z.boolean(),
+});
+export const candidatePreferencesInput = z.strictObject({
+  roles: preferenceList(short.min(1)).optional(),
+  locations: preferenceList(short.min(1)).optional(),
+  workModes: preferenceList(z.enum(workModes)).optional(),
+  relocation: z.strictObject({ willing: z.boolean(), required: z.boolean() }).optional(),
+  salary: z.strictObject({
+    minimum: z.number().positive().max(Number.MAX_SAFE_INTEGER), currency: short.toUpperCase().regex(/^[A-Z]{3}$/),
+    period: z.enum(salaryPeriods), basis: z.enum(["gross", "net", "unknown"]), required: z.boolean(),
+  }).optional(),
+});
+
 export const profileInput = z.object({
   version: z.number().int().nonnegative().optional(),
   displayName: short.min(1), email: z.union([z.email().max(254), z.literal("")]), phone: text(64),
   location: short, headline: text(250), targetRole: short, workPreference: short, salaryExpectation: short,
-  links: text(2000), claims: z.array(claim).max(100).refine((claims) => new Set(claims.map(({ id }) => id)).size === claims.length),
+  links: text(2000), candidatePreferences: candidatePreferencesInput.optional(), claims: z.array(claim).max(100).refine((claims) => new Set(claims.map(({ id }) => id)).size === claims.length),
 });
 
 const jobInput = z.object({
   title: short.min(1), company: short.min(1), description: text(50_000).min(1),
   url: text(2048).default("").refine((value) => value === "" || canonicalUrl(value) !== null),
   locationRaw: short.default(""), workMode: short.default(""), salaryRaw: text(300).default(""),
+  relocationRequired: z.boolean().optional(),
 });
 
 export const mutation = z.discriminatedUnion("action", [
@@ -36,7 +51,6 @@ export const mutation = z.discriminatedUnion("action", [
   z.object({ action: z.literal("export_resume"), artifactId: id, confirmed: z.literal(true) }),
   z.object({ action: z.literal("save_resume"), artifactId: id, bullets: z.array(z.object({ text: text(2000).min(1), claimIds: z.array(text(100).min(1)).length(1) })).min(1).max(20), idempotencyKey: text(128).min(1).optional() }),
   z.object({ action: z.literal("save_interview_notes"), artifactId: id, notes: text(8000) }),
-  z.object({ action: z.literal("demo") }),
   z.object({ action: z.literal("probe_source"), sourceId: z.enum(["careerviet", "greenhouse-stripe"]).default("careerviet"), jobId: z.string().regex(/^\d{5,12}$/).optional() }),
 ]);
 
@@ -60,5 +74,5 @@ export function canonicalUrl(input: string) {
 export const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value, (_key, item: unknown) =>
   item && typeof item === "object" && !Array.isArray(item) ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b))) : item)).digest("hex");
 
-export const jobHash = (job: JobInput) => hash([job.title, job.company, job.description, job.locationRaw, job.workMode, job.salaryRaw]
-  .map((value) => value.normalize("NFC").replace(/\s+/gu, " ").trim()));
+export const jobHash = (job: JobInput) => hash([...([job.title, job.company, job.description, job.locationRaw, job.workMode, job.salaryRaw]
+  .map((value) => value.normalize("NFC").replace(/\s+/gu, " ").trim())), ...(job.relocationRequired === undefined ? [] : [job.relocationRequired])]);

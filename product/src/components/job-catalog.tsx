@@ -99,7 +99,7 @@ export function JobCatalog({ data, onSaved, onPersonal, initialQuery = "" }: { d
     if (!detail) return;
     setSaving(true); setSaveError("");
     try {
-      const response = await fetch(`/api/catalog/${encodeURIComponent(detail.id)}/save`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      const response = await fetch(`/api/catalog/${encodeURIComponent(detail.id)}/save`, { method: "POST", headers: { "Content-Type": "application/json", "X-Workspace-Owner":data.user.id }, body: "{}" });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "Chưa lưu được công việc. Vui lòng thử lại.");
       await onSaved(payload.job.id);

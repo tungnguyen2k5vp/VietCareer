@@ -4,6 +4,10 @@ import { mkdir } from "node:fs/promises";
 import { chromium, type BrowserContext, type Page } from "playwright";
 import type { CatalogResponse, CatalogListing } from "../src/components/job-catalog";
 import type { Workspace } from "../src/lib/contracts";
+import { db } from "../src/lib/db";
+import { requireTestDatabase } from "./test-database";
+
+await requireTestDatabase().finally(() => process.env.DATABASE_URL && db().end());
 
 const origin = new URL(process.env.BETTER_AUTH_URL ?? "http://127.0.0.1:3100").origin;
 const screenshots = ".local/screenshots";

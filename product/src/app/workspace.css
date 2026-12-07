@@ -551,3 +551,31 @@ body { font-size: 14px; }
   .catalog-job-row { transition: none; }
   .is-spinning { animation: none; }
 }
+
+.fit-evidence-panel .requirement-head { flex-wrap: wrap; }
+.fit-evidence-panel .source-quote { margin-block: 12px; overflow-wrap: anywhere; }
+.fit-evidence-panel .source-quote summary { cursor: pointer; min-height: 32px; padding: 5px 0; }
+.fit-evidence-panel .source-quote p { margin-top: 8px; }
+.fit-evidence-panel .requirement blockquote { white-space: pre-wrap; overflow-wrap: anywhere; }
+.fit-evidence-panel .inline-alert { margin-bottom: 0; }
+.stale-fit { flex-wrap: wrap; }
+.stale-fit > div { flex: 1 1 180px; }
+.resume-paper { overflow-wrap: anywhere; }
+.resume-paper li { white-space: pre-wrap; }
+.history-pager { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-block: 12px; }
+.history-pager button { min-height: 36px; }
+.resume-edit-toggle { flex-wrap: wrap; gap: 12px; }
+.fit-evidence-panel + .fit-evidence-panel { margin-top: 18px; }
+.fit-evidence-panel .requirement-head { justify-content: flex-start; }
+.profile-form fieldset { min-width: 0; margin: 0; padding: 14px; border: 1px solid var(--line); border-radius: 10px; }
+.profile-form legend { padding-inline: 5px; font-weight: 600; font-size: 13px; }
+.profile-form fieldset .checkbox-label { margin-block: 10px; }
+.proposal-list { max-height: 420px; overflow: auto; margin-block: 18px; padding: 5px 10px 5px 0; }
+.proposal-list .checkbox-label { align-items: flex-start; padding-block: 12px; border-bottom: 1px solid var(--line); }
+.proposal-list input { flex-shrink: 0; margin-top: 4px; }
+.proposal-list span, .draft-comparison p { overflow-wrap: anywhere; white-space: pre-wrap; }
+.draft-comparison { display: grid; gap: 16px; margin-block: 16px; }
+.draft-comparison > div { border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+.draft-comparison p { margin-block: 6px; font-size: 13px; line-height: 1.7; }
+.pagination { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding: 18px 22px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+.skip-link:not(:focus) { clip-path: inset(50%); }

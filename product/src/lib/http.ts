@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { ZodError } from "zod";
 import { auth } from "./auth";
 
@@ -10,6 +11,16 @@ export function reply(value: unknown, status = 200) {
 }
 
 export async function authenticated(request: Request, callback: (user: { id: string; name: string; email: string }) => Promise<Response>, mutate = false) {
+  const requestId = randomUUID();
+  const start = Date.now();
+  const finish = (response: Response, errorCode?: string) => {
+    response.headers.set("X-Request-Id", requestId);
+    if (mutate || response.status >= 500) {
+      console.log(JSON.stringify({ event: "request_finished", requestId, method: request.method,
+        status: response.status, durationMs: Date.now() - start, errorCode }));
+    }
+    return response;
+  };
   try {
     if (mutate) {
       const expected = new URL(process.env.BETTER_AUTH_URL ?? "http://127.0.0.1:3100").origin;
@@ -18,11 +29,13 @@ export async function authenticated(request: Request, callback: (user: { id: str
     const session = await auth().api.getSession({ headers: request.headers });
     if (!session) throw new ApiError(401, "Bạn cần đăng nhập để tiếp tục.");
     const { id, name, email } = session.user;
-    return await callback({ id, name, email });
+    const expectedOwner=request.headers.get("X-Workspace-Owner");
+    if(expectedOwner && expectedOwner!==id) throw new ApiError(409,"Tài khoản đã thay đổi ở tab khác. Hãy tải lại dữ liệu trước khi tiếp tục.");
+    return finish(await callback({ id, name, email }));
   } catch (error) {
-    if (error instanceof ZodError) return reply({ error: "Dữ liệu gửi lên không hợp lệ.", fields: error.issues.map(({ path }) => path.join(".")) }, 400);
-    if (error instanceof ApiError) return reply({ error: error.message }, error.status);
-    return reply({ error: "Không thể hoàn tất yêu cầu. Vui lòng thử lại." }, 500);
+    if (error instanceof ZodError) return finish(reply({ error: "Dữ liệu gửi lên không hợp lệ.", fields: error.issues.map(({ path }) => path.join(".")) }, 400), "invalid_input");
+    if (error instanceof ApiError) return finish(reply({ error: error.message }, error.status), `http_${error.status}`);
+    return finish(reply({ error: "Không thể hoàn tất yêu cầu. Vui lòng thử lại." }, 500), "unhandled_request");
   }
 }
 

@@ -4,9 +4,9 @@
 
 Danh mục dùng các API GET cho tin đã công bố của tám doanh nghiệp. SmartRecruiters giới hạn danh sách theo `country=vn` và `destination=PUBLIC`, rồi kiểm tra lại quốc gia trên từng tin. Greenhouse Axon lọc từ trường địa điểm công khai của tin. Việc làm từ xa chỉ xuất hiện trong danh mục khi nguồn ghi địa điểm tại Việt Nam. Ứng viên cần kiểm tra điều kiện làm từ xa, visa và quyền làm việc với doanh nghiệp. [SmartRecruiters Posting API](https://developers.smartrecruiters.com/docs/posting-api) · [SmartRecruiters API danh sách tin](https://developers.smartrecruiters.com/reference/v1listpostings) · [Greenhouse Job Board API](https://docs.greenhouse.io/job-board.html)
 
-| Nguồn | Số tin tại lần kiểm ngày 2026-12-06 |
+| Nguồn | Số tin tại lần đồng bộ ngày 2026-12-07 |
 | --- | ---: |
-| Bosch Group · SmartRecruiters | 209 |
+| Bosch Group · SmartRecruiters | 203 |
 | Grab · SmartRecruiters | 55 |
 | QIMA · SmartRecruiters | 51 |
 | Avery Dennison · SmartRecruiters | 35 |
@@ -14,9 +14,9 @@ Danh mục dùng các API GET cho tin đã công bố của tám doanh nghiệp.
 | Renesas Electronics · SmartRecruiters | 12 |
 | Gameloft · SmartRecruiters | 9 |
 | Endava · SmartRecruiters | 6 |
-| **Tổng** | **392** |
+| **Tổng** | **386** |
 
-Lần kiểm trực tiếp dùng adapter của sản phẩm và đọc thành công mô tả một tin từ mỗi doanh nghiệp. Danh mục dùng ngày công bố của nguồn nếu có. Lương để trống khi adapter chưa có dữ liệu lương có cấu trúc. Mô tả văn bản được đọc theo yêu cầu khi chọn một tin. Liên kết ứng tuyển mở trang do doanh nghiệp công bố.
+Ngày 2026-12-07 lúc 09:28 (UTC+7), lệnh catalog:sync đọc lại danh sách qua adapter của sản phẩm; cả tám nguồn trả healthy và cập nhật tổng 386 tin. Đây là danh sách do nguồn công bố tại thời điểm kiểm tra, không bảo đảm vị trí chưa được tuyển đủ. Lần kiểm ngày 2026-12-06 đã đọc thành công mô tả một tin từ mỗi doanh nghiệp. Danh mục dùng ngày công bố của nguồn nếu có. Lương để trống khi adapter chưa có dữ liệu lương có cấu trúc. Mô tả văn bản được đọc theo yêu cầu khi chọn một tin. Liên kết ứng tuyển mở trang do doanh nghiệp công bố.
 
 Adapter giới hạn SmartRecruiters ở ba trang, tối đa 100 tin mỗi trang. Trạng thái `partial` báo có giới hạn phạm vi hoặc lỗi ở một phần phản hồi. Mỗi lượt đọc có thời hạn tám giây và mỗi phản hồi tối đa 2 MB. Máy chủ kết nối HTTPS đến host API cố định qua IPv4 công khai đã kiểm tra và giữ tên gốc khi xác thực TLS. Đường dẫn dùng mã doanh nghiệp trong cấu hình và chỉ chấp nhận mã tin dạng số. Các con số ở trên thay đổi khi doanh nghiệp cập nhật danh sách.
 

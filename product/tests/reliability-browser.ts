@@ -143,11 +143,42 @@ try {
   await b.goto("/?view=profile");
   await verifyPreferences(a, "desktop");
   await headline(a).fill("Bản nháp giữ qua lần làm mới");
+  const prompts: string[] = [];
+  const dismissNavigation = async (dialog: import("playwright").Dialog) => {
+    prompts.push(dialog.message());
+    await dialog.dismiss();
+  };
+  a.on("dialog", dismissNavigation);
+  const primaryNav = a.getByRole("navigation", { name: "Điều hướng chính" });
+  await primaryNav.getByRole("link", { name: "Hồ sơ của tôi" }).click();
+  assert.equal(prompts.length, 0);
+  await primaryNav.getByRole("link", { name: "Công việc đã lưu" }).click();
+  assert.equal(prompts.length, 1);
+  assert.equal(await headline(a).inputValue(), "Bản nháp giữ qua lần làm mới");
+  a.off("dialog", dismissNavigation);
+
+  const staleCaptured = Promise.withResolvers<void>();
+  const releaseStale = Promise.withResolvers<void>();
+  const staleDelivered = Promise.withResolvers<void>();
+  await a.route("**/api/workspace", async route => {
+    try {
+      const old = await route.fetch();
+      staleCaptured.resolve();
+      await releaseStale.promise;
+      await route.fulfill({ response: old });
+      staleDelivered.resolve();
+    } catch (error) { staleCaptured.reject(error); staleDelivered.reject(error); }
+  }, { times: 1 });
+  await refreshOnFocus(a);
+  await staleCaptured.promise;
   await b.getByLabel("Số điện thoại (tùy chọn)").fill("0900000123");
   await saveButton(b).click();
   await saved(b);
   await refreshOnFocus(a);
   await a.getByRole("heading", { name: /Có phiên bản hồ sơ mới/ }).waitFor();
+  releaseStale.resolve();
+  await staleDelivered.promise;
+  assert.match(await a.getByRole("heading", { name: /Có phiên bản hồ sơ mới/ }).textContent() ?? "", /v2/);
   assert.equal(await headline(a).inputValue(), "Bản nháp giữ qua lần làm mới");
   await a.getByText("So sánh nội dung thay đổi").click();
   await a.getByText("Máy chủ: 0900000123").waitFor();
@@ -177,7 +208,6 @@ try {
   await saveButton(a).click();
   await a.getByText(/Bản nháp vẫn được giữ/).waitFor();
   assert.equal(await headline(a).inputValue(), "Nội dung gõ thêm khi chờ phản hồi");
-  await refreshOnFocus(a);
   await a.getByRole("button", { name: "Giữ thay đổi trên phiên bản mới" }).click();
 
   await a.route("**/api/data", route => route.abort("failed"), { times: 1 });
@@ -261,6 +291,48 @@ try {
   await a.getByText("Xem nội dung đánh giá cũ").click();
   await a.getByText("Yêu cầu sử dụng PostgreSQL.", { exact: true }).waitFor();
   await capture(a, "reliability-desktop-history");
+  const firstAccount = await workspace();
+  await a.goto("/?view=profile");
+  await headline(a).fill("Bản nháp riêng của tài khoản A");
+  const originalCookies = await context.cookies();
+  const other = await browser.newContext({ baseURL });
+  let otherCreated = false;
+  try {
+    const signupB = await other.request.post("/api/auth/sign-up/email", {
+      headers: origin,
+      data: { name: "Tài khoản tổng hợp B", email: `reliability-${randomUUID()}@example.invalid`, password: randomUUID() },
+    });
+    assert.equal(signupB.status(), 200);
+    otherCreated = true;
+    const { id, createdAt, version, ...profileFields } = firstAccount.profile!;
+    const expectedHeadline = "Hồ sơ của tài khoản B";
+    for (let baseVersion = 0; baseVersion < version; baseVersion++) {
+      const snapshot = await other.request.post("/api/data", { headers: origin, data: { action: "save_profile", profile: {
+        ...profileFields, displayName: "Tài khoản tổng hợp B", claims: [],
+        headline: baseVersion + 1 === version ? expectedHeadline : `Phiên bản fixture B ${baseVersion}`,
+        version: baseVersion,
+      } } });
+      assert.equal(snapshot.status(), 200);
+    }
+    await context.clearCookies();
+    await context.addCookies(await other.cookies());
+    const crossAccountResult = a.waitForResponse(response => response.url().endsWith("/api/data") && response.request().method() === "POST");
+    await saveButton(a).click();
+    const crossAccount = await crossAccountResult;
+    assert.equal(crossAccount.request().headers()["x-workspace-owner"], firstAccount.user.id);
+    assert.equal(crossAccount.status(), 409);
+    await a.getByText(/Tài khoản đã thay đổi ở tab khác/).first().waitFor();
+    await a.getByRole("navigation", { name: "Điều hướng chính" }).getByRole("link", { name: "Hồ sơ của tôi" }).click();
+    assert.equal(await headline(a).inputValue(), expectedHeadline);
+    assert.equal((await workspace()).profile?.version, version);
+    assert.equal((await workspace()).profile?.claims.length, 0);
+  } finally {
+    await context.clearCookies();
+    await context.addCookies(originalCookies);
+    if (otherCreated) assert.equal((await other.request.post("/api/data", { headers: origin,
+      data: { action: "delete_account", confirmed: true } })).status(), 200);
+    await other.close();
+  }
   console.log("Reliability browser fixture passed: canonical evidence, blockers, English CV template, historical artifacts, two tabs, delayed save, conflict, network retry, and import paging.");
 } finally {
   try { if (authenticated) assert.equal((await post({ action: "delete_account", confirmed: true })).status(), 200); }

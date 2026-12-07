@@ -87,6 +87,7 @@ jobs:
           DATABASE_URL="${DATABASE_URL}_backup" npm run db:migrate
           VC_RESTORE_DATABASE_URL="${DATABASE_URL}_restored" DATABASE_URL="${DATABASE_URL}_backup" npm run test:restore:pg
       - name: Product API, worker, auth and browser
+        working-directory: product
         run: |
           mkdir -p .local
           node tests/fixture-provider.mjs > .local/fixture.log 2>&1 &

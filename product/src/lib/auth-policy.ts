@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import { appendFile } from "node:fs/promises";
 import { isAbsolute } from "node:path";
+import { z } from "zod";
 import { db } from "./db";
 
 export function signupMode() {
@@ -31,10 +32,41 @@ function recoveryFile() {
     && local(new URL(authOrigin()).hostname)) return file;
 }
 
-export const recoveryConfigured = () => Boolean(recoveryFile());
+const senderAddress = z.email().max(254);
+function recoveryEmail() {
+  const key = process.env.RESEND_API_KEY?.trim() ?? "";
+  const from = senderAddress.safeParse(process.env.RECOVERY_EMAIL_FROM?.trim());
+  if (/^[A-Za-z0-9_-]+$/.test(key) && from.success) return { key, from: from.data };
+}
+
+export const recoveryConfigured = () => Boolean(recoveryFile() || recoveryEmail());
+
 export async function sendRecovery({ user, url }: { user: { email: string }; url: string }) {
   const file = recoveryFile();
-  if (file) await appendFile(file, JSON.stringify({ email: user.email, url }) + "\n", { mode: 0o600 }).catch(() => {
-    console.error("Recovery test outbox is unavailable.");
-  });
+  if (file) {
+    await appendFile(file, JSON.stringify({ email: user.email, url }) + "\n", { mode: 0o600 }).catch(() => {
+      console.error("Recovery test outbox is unavailable.");
+    });
+    return;
+  }
+  const mail = recoveryEmail();
+  if (!mail) return;
+  try {
+    const response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      redirect: "error",
+      signal: AbortSignal.timeout(5_000),
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + mail.key },
+      body: JSON.stringify({
+        from: mail.from,
+        to: [user.email],
+        subject: "Đặt lại mật khẩu VietCareer",
+        text: `Mở liên kết sau để đặt lại mật khẩu VietCareer:\n\n${url}\n\nLiên kết hết hạn sau 15 phút. Nếu bạn không yêu cầu đổi mật khẩu, hãy bỏ qua email này.`,
+      }),
+    });
+    await response.body?.cancel();
+    if (!response.ok) throw new Error();
+  } catch {
+    console.error("Recovery email delivery failed.");
+  }
 }

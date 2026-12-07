@@ -12,6 +12,12 @@ function createAuth() {
     database: db(),
     secret,
     baseURL: authOrigin(),
+    advanced: {
+      backgroundTasks: {
+        // ponytail: Self-hosted Node keeps the process alive. A serverless deployment needs a lifecycle hook or durable queue.
+        handler: (task) => { void task.catch(() => console.error("Auth background task failed.")); },
+      },
+    },
     emailAndPassword: {
       enabled: true, minPasswordLength: 12, resetPasswordTokenExpiresIn: 900,
       revokeSessionsOnPasswordReset: true,

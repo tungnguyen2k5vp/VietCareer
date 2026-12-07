@@ -4,6 +4,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtemp, readFile, rm, rmdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { auth } from "../src/lib/auth";
 import { authOrigin, demoDomain, digest } from "../src/lib/auth-policy";
 import { db } from "../src/lib/db";
@@ -51,9 +52,19 @@ try {
 
   const forgot = (address: string) => submit("/request-password-reset", { email: address, redirectTo: "/dat-lai-mat-khau" });
   assert.deepEqual(await (await forgot(user.email)).json(), await (await forgot(`${randomUUID()}@example.invalid`)).json());
-  const getUrls = async () => (await readFile(process.env.RECOVERY_TEST_OUTBOX!, "utf8")).trim().split("\n")
-    .map((entry) => new URL(JSON.parse(entry).url));
-  const [url] = await getUrls();
+  const getUrls = async (count: number) => {
+    for (let attempt = 0; attempt < 100; attempt++) {
+      const outbox = await readFile(process.env.RECOVERY_TEST_OUTBOX!, "utf8").catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== "ENOENT") throw error;
+        return "";
+      });
+      const lines = outbox.split("\n").slice(0, -1);
+      if (lines.length >= count) return lines.map((entry) => new URL(JSON.parse(entry).url));
+      await delay(20);
+    }
+    assert.fail("Recovery test outbox did not receive the expected messages");
+  };
+  const [url] = await getUrls(1);
   const callback = await auth().handler(new Request(url));
   assert.equal(callback.status, 302);
   const destination = new URL(callback.headers.get("location")!);
@@ -67,12 +78,13 @@ try {
   assert.equal((await submit("/sign-in/email", { email: user.email, password })).status, 401);
   assert.equal((await submit("/sign-in/email", { email: user.email, password: nextPassword })).status, 200);
   await forgot(user.email);
-  const token2 = (await getUrls()).at(-1)!.pathname.split("/").at(-1)!;
+  const token2 = (await getUrls(2)).at(-1)!.pathname.split("/").at(-1)!;
   await db().query(`UPDATE verification SET "expiresAt"=now()-interval '1 minute' WHERE identifier=$1`, [`reset-password:${token2}`]);
   assert.equal((await submit("/reset-password", { token: token2, newPassword: password })).status, 400);
   await forgot(user.email);
   await forgot(user.email);
   assert.equal((await forgot(user.email)).status, 429);
+  await getUrls(4);
 
   const demoRequest = request("/api/demo", {});
   const created = await fetch(demoRequest);
@@ -108,6 +120,36 @@ try {
   }
   assert.equal((await db().query(`SELECT 1 FROM "user" WHERE id=ANY($1::text[])`, [accounts])).rowCount, 2);
   assert.equal((await db().query("SELECT 1 FROM account_deletion WHERE owner_id=$1", [demo.id])).rowCount, 1);
+  const outbox = process.env.RECOVERY_TEST_OUTBOX!;
+  const realFetch = globalThis.fetch;
+  const known = `demo-${protectedLegacy}@example.invalid`;
+  let deliveries = 0;
+  const provider = Promise.withResolvers<Response>();
+  const deliveryStarted = Promise.withResolvers<string | URL | Request>();
+  try {
+    delete process.env.RECOVERY_TEST_OUTBOX;
+    process.env.RESEND_API_KEY = "re_fixture";
+    process.env.RECOVERY_EMAIL_FROM = "recovery@example.invalid";
+    globalThis.fetch = async (url) => {
+      deliveries++;
+      deliveryStarted.resolve(url);
+      return provider.promise;
+    };
+    // The mock never completes before the API replies. This timeout only prevents a regressed test from hanging.
+    const timeout = AbortSignal.timeout(10_000);
+    const existing = await Promise.race([forgot(known), new Promise<never>((_, reject) =>
+      timeout.addEventListener("abort", () => reject(new Error("API blocked on recovery delivery")), { once: true }))]);
+    assert.equal(await deliveryStarted.promise, "https://api.resend.com/emails");
+    const unknown = await forgot(`${randomUUID()}@example.invalid`);
+    assert.equal(existing.status, 200);
+    assert.equal(unknown.status, 200);
+    assert.deepEqual(await existing.json(), await unknown.json());
+    assert.equal(deliveries, 1);
+  } finally {
+    provider.resolve(new Response(null, { status: 202 }));
+    globalThis.fetch = realFetch;
+    process.env.RECOVERY_TEST_OUTBOX = outbox;
+  }
   console.log("Signup, concurrent invite redemption, recovery token lifecycle, rate limit, isolated demo sessions and idempotent demo cleanup passed.");
 } finally {
   await db().query(`DELETE FROM verification WHERE value=ANY($1::text[])`, [accounts]);

@@ -28,7 +28,22 @@ async function save(profile: Partial<Profile>) {
 const capture = async (page: Page, name: string) => {
   const toastClose = page.getByRole("button", { name: "Đóng thông báo" });
   if (await toastClose.isVisible()) await toastClose.click();
-  await page.evaluate(async () => { await document.fonts.ready; window.scrollTo({ top: 0, behavior: "instant" }); });
+  await page.evaluate(() => document.fonts.ready);
+  // Keyboard focus and scroll anchoring can move the viewport on the next frame.
+  await page.evaluate(async () => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+    const deadline = performance.now() + 5_000;
+    let stableFrames = 0;
+    while (stableFrames < 3 && performance.now() < deadline) {
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      if (window.scrollY === 0) stableFrames++;
+      else {
+        stableFrames = 0;
+        window.scrollTo({ top: 0, behavior: "instant" });
+      }
+    }
+    if (stableFrames < 3) throw new Error("Viewport did not settle at the top within five seconds");
+  });
   assert.equal(await page.evaluate(() => window.scrollY), 0);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth <= 1));
   if (name === "reliability-desktop-fit") {

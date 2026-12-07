@@ -33,7 +33,7 @@ Baseline sạch tại detached worktree product/.local/baseline-head ở bdb330c
 
 Các lệnh thật đã chạy trên bản nâng cấp:
 - npm run typecheck; npm run build: exit 0.
-- PLAYWRIGHT_BROWSERS_PATH=.local/playwright, VC_PDF_TEST=1, npm test: 15 pass, 0 fail, 0 skip, gồm renderer treo và PDF dài tiếng Việt.
+- PLAYWRIGHT_BROWSERS_PATH=.local/playwright, VC_PDF_TEST=1, npm test: 16 pass, 0 fail, 0 skip, gồm renderer treo và PDF dài tiếng Việt.
 - test:migration, test:worker, test:restore:pg, node --import tsx tests/restore.ts: qua DB riêng.
 - test:auth, test:integration, test:pagination, test:browser, test:reliability:browser, test:catalog, test:catalog:browser, test:read-model: qua fixture loopback.
 - test:live: chỉ chạy với HTTP provider fixture, đúng một completion tổng hợp. Model thật: pending-live-verification.
@@ -57,7 +57,7 @@ Trước migration native: pg_ctl xác nhận cluster dừng; cold-copy 2.182 t�
 
 ## CI remote và Gate còn chờ
 
-Đạt **dùng thử local có kiểm chứng**, integration-ready cho AI. Chưa xác nhận dùng cá nhân với model thật hay beta đã kiểm chứng: chưa có endpoint/credential và phạm vi chi phí được cấp, recovery mail thật chưa có transport. GitHub product CI và Compose hiện tại đã qua.
+Đạt **dùng thử local có kiểm chứng**, integration-ready cho AI. Chưa xác nhận dùng cá nhân với model thật hay beta đã kiểm chứng: chưa có endpoint/credential và phạm vi chi phí được cấp, transport Resend đã triển khai và kiểm bằng mock, nhưng gửi/nhận email thật còn chờ domain/key và phạm vi được phép. GitHub product CI và Compose hiện tại đã qua.
 
 CV/nhận xét dùng fact nguyên văn; link model đề xuất cần người dùng đối chiếu, không tự chứng minh đáp ứng kỹ năng. Role so tên chính xác; relocation/lương thiếu nguồn giữ unknown. Chưa bật dịch/diễn đạt tự do. Playwright launch/PID discovery có timeout hữu hạn; fault injection tập trung PDF đang chạy. Không bảo đảm exactly-once provider khi crash; reservation gửi đi không được mặc định tính 0.
 
@@ -68,3 +68,11 @@ GitHub product CI: https://github.com/tungnguyen2k5vp/VietCareer/actions/runs/47
 Rà soát cuối phát hiện thêm ranh giới tài khoản của tab cũ và phản hồi workspace đến muộn. Sửa bằng remount nội dung theo owner, reset/gate detail khi đổi owner, request generation cho workspace, version incoming tăng đơn điệu và X-Workspace-Owner làm precondition (không thay session authorization). Sau 409 tự tải snapshot mới; lỗi mạng có nút tải phiên bản máy chủ giữ draft. Điều hướng cùng màn hình không xóa cờ dirty. Browser bổ sung kiểm tài khoản A/B cùng số version, save trước focus, request out-of-order và same-view navigation.
 
 Upgrade regression gate upstream còn dừng trước test vì fork origin không có release tag là ancestor của HEAD; không sửa gate upstream hoặc phát hành tag giả để làm xanh.
+
+## Kiểm tra tiếp ngày 07/12/2026
+
+Đã commit bộ regression tab tài khoản/phản hồi workspace bị sót staging, chạy lại reliability browser trên DB fixture sạch 001–011 thành công. CI 80306a63 phát hiện race ảnh chụp (scrollY 2 px sau thao tác bàn phím); sửa capture bằng chờ ba animation frame liên tiếp ở đúng 0, giới hạn năm giây, giữ nguyên assertion 0/overflow/focus.
+
+Đã khai báo các đường dẫn fork sở hữu bằng config/local-paths.txt theo DATA_CONTRACT, đăng ký hai manifest product trong labeler và working-directory rõ cho step CI. Coverage 5.428 tracked paths, 63/63 test metadata liên quan và actionlint qua. Các lỗi README upstream được tái hiện giống nhau ở bdb330c8; không sửa README hoặc validator để bỏ gate. CI sản phẩm 30261a3c: https://github.com/tungnguyen2k5vp/VietCareer/actions/runs/47735212720 — success.
+
+F2 có transport Resend native fetch cố định HTTPS, không redirect, timeout năm giây, plain text, không log email/link/key. Better Auth backgroundTasks giữ thời gian gửi email ra khỏi phản hồi request. Mock provider bị giữ chưa trả vẫn cho known/unknown email cùng response; outbox/token lifecycle và auth integration qua. Nâng unit thành 16/16, không skip; typecheck và production build qua. Chưa gọi Resend thật. Trần hiện tại là self-hosted Node; serverless cần lifecycle/durable queue.

@@ -6,7 +6,7 @@ Bản nâng cấp ngày 06/12/2026: **dùng thử local có kiểm chứng**, AI
 | --- | --- | --- |
 | Baseline sạch | Worktree bdb330c8, lockfile riêng, types/unit/build | Qua, 9/9 unit, 0 skip. |
 | Kiểu/build cuối | npm run typecheck; npm run build | Exit 0. |
-| Unit/PDF/renderer | VC_PDF_TEST=1 npm test, Chromium local | 15 pass, 0 fail, 0 skip. PDF tiếng Việt nhiều trang và dọn process renderer treo thật. |
+| Unit/PDF/renderer | VC_PDF_TEST=1 npm test, Chromium local | 16 pass, 0 fail, 0 skip. PDF tiếng Việt nhiều trang và dọn process renderer treo thật. |
 | Migration | test:migration và schema mới chạy lại | Sạch và 001–007 có dữ liệu lên 011; giữ snapshot. |
 | API/worker | test:integration; test:worker | Fixture provider, hai replica, budget/queue/lease/retry/timeout/cancel/late result, PDF tay hết quota AI, owner isolation. |
 | Restore | test:restore:pg; node --import tsx tests/restore.ts | PostgreSQL dump/restore thật, replay hai lần cho account/document/job/artifact; đối chứng còn. |
@@ -19,7 +19,7 @@ Bản nâng cấp ngày 06/12/2026: **dùng thử local có kiểm chứng**, AI
 | Linux/Compose hiện tại | Dockerfile build từ lockfile; project/volume/port riêng, doctor/ready, in-image checks, API + browser | Qua 001–011 từ DB rỗng, 11/11 Linux checks và ba suite HTTP/browser. Đã dọn tài nguyên fixture. |
 | CI remote | product-ci.yml, actionlint và SHA action đối chiếu tag thật | Product CI [47662344735](https://github.com/tungnguyen2k5vp/VietCareer/actions/runs/47662344735) success ở 0f97e255; live job skipped mặc định. |
 | Live smoke | test:live chỉ với HTTP fixture, một request | Script qua; model thật chưa gọi. Workflow manual mặc định tắt, giới hạn input/output/time/request. |
-| Email thật | Chưa cấu hình transport | Chưa kiểm; native UI báo recovery chưa sẵn có. |
+| Recovery email | Resend fixed HTTPS, unit mock + auth integration với provider bị giữ chưa trả | Transport và phản hồi không liệt kê tài khoản đã kiểm; chưa gửi/nhận email thật. Native vẫn chưa cấu hình key/domain. |
 
 Test ghi dữ liệu bắt buộc dùng DB fixture riêng và VC_TEST_DATABASE=1; không dùng DB native người dùng. Hướng dẫn và các scripts thật: [product/README.md](../product/README.md).
 
@@ -30,3 +30,5 @@ Các nghiệm thu bdb330c8 cũ (live catalog tám doanh nghiệp/Compose bản c
 Run CI đầu được sửa lỗi thứ tự gán URL DB fixture, không đổi validator hoặc bỏ assertion. Một số automation upstream PR triage/label/dependency review còn lỗi khởi động/quyền API và nằm ngoài gate product; chưa thể coi mọi PR check là xanh.
 
 Rà soát cuối bổ sung bảo vệ đổi tài khoản trong tab cũ, bỏ phản hồi workspace đến muộn và giữ incoming version mới nhất. Private UI requests gửi X-Workspace-Owner như precondition ngoài session; mismatch trả 409. Gate upgrade upstream thiếu ancestor release tags trên fork, dừng trước khi chạy test.
+
+Ngày 07/12/2026: thêm coverage tab đổi tài khoản và phản hồi bị đảo thứ tự vào Git; fixture sạch chạy qua. Unit hiện 16/16 và build/types qua. Metadata fork được khai báo đúng DATA_CONTRACT, 63/63 bài liên quan qua; product CI 30261a3c thành công tại https://github.com/tungnguyen2k5vp/VietCareer/actions/runs/47735212720. Capture đợi scroll ổn định ba khung hình, vẫn kiểm đúng 0 và focus/overflow. Transport Resend dùng Better Auth backgroundTasks để phản hồi không chờ email; mọi phép gửi trong kiểm thử đều được mock.

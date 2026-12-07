@@ -56,10 +56,12 @@ try {
     const response = await route.fetch(), data = await response.json();
     if (active) data.ai = { ready: true, provider: "Gói ChatGPT", model: "account-model", connectionId: first,
       message: "Đã kết nối gói ChatGPT. Quyền chạy model được xác nhận khi xử lý; không tự chuyển sang API trả phí." };
+    else data.ai = { ready: false, provider: "OpenAI-compatible", model: "", message: "Missing server configuration" };
     await route.fulfill({ json: data });
   });
   await page.goto("/?view=settings");
   await page.getByRole("button", { name: "Tải lại model" }).waitFor();
+  await page.getByText("Chưa có kết nối AI sẵn sàng. Hãy chọn phương thức kết nối và model.", { exact: true }).waitFor();
   modelsAvailable = true; await page.getByRole("button", { name: "Tải lại model" }).click();
   await page.getByLabel("Model từ tài khoản ChatGPT").selectOption("account-model");
   await page.getByRole("button", { name: "Lưu model và sử dụng" }).click();

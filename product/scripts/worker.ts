@@ -4,6 +4,7 @@ import type { Artifact, Job, Mode, Profile, Resume, TaskKind } from "../src/lib/
 import { db, transaction } from "../src/lib/db";
 import { parseDocument } from "../src/lib/document-process";
 import { DomainError, renderPdf, runTask } from "../src/lib/domain";
+import { chatgptCredentials } from "../src/lib/chatgpt";
 import { ApiError } from "../src/lib/http";
 import { lockOwner } from "../src/lib/store";
 import { checkArtifactCapacity, maxAttempts, ProviderLimit, releaseProvider, reserveProvider, taskPolicy } from "../src/lib/task-policy";
@@ -14,7 +15,7 @@ type Lease = {
 };
 type Claim = Lease & ({
   kind: Exclude<TaskKind, "extract_profile">; job_id: string; profile_version: number; document_id: null;
-  input: { mode: Mode; language: "vi" | "en"; profile: Profile; job: Job; edit?: { resume: Resume } };
+  input: { mode: Mode; language: "vi" | "en"; profile: Profile; job: Job; edit?: { resume: Resume }; chatgpt?: { id: string; model: string } };
 } | { kind: "extract_profile"; document_id: string; job_id: null; profile_version: null; input: Record<never, never> });
 type Usage = { provider: string; model: string; promptVersion?: string; inputTokens?: number | null; outputTokens?: number | null };
 type Result = { data: Artifact["data"]; pdf: Buffer | null }
@@ -174,8 +175,10 @@ async function run(task: Claim) {
       signal.throwIfAborted();
       let data: Artifact["data"];
       try {
+        const chatgpt = !edit && mode === "live" && task.input.chatgpt
+          ? { ...await chatgptCredentials(task.owner_id, task.input.chatgpt.id), model: task.input.chatgpt.model } : undefined;
         data = edit?.resume ?? await runTask(task.kind, profile, job, {
-          mode, language, signal,
+          mode, language, signal, chatgpt,
           beforeRequest: async (request) => {
             signal.throwIfAborted();
             await reserveProvider(task, request);

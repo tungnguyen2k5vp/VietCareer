@@ -4,6 +4,7 @@ import type { ApplicationStatus, Artifact, ArtifactSummary, Claim, Job, JobProve
 import { db, transaction } from "./db";
 import { demoJobs, demoProfile } from "./demo";
 import { aiReadiness, sourceCandidates } from "./domain";
+import { chatgptReadiness } from "./chatgpt";
 import { ApiError } from "./http";
 import { canonicalUrl, hash, jobHash, type JobInput, type Mutation, type ProfileInput } from "./inputs";
 import { AI_PROMPT_VERSION, normalizeJd } from "./jd-normalization";
@@ -71,7 +72,7 @@ export async function workspace(user: Owner): Promise<Workspace> {
   });
   const ai = result.mode === "demo"
     ? { ready: true, provider: "demo", model: "fixture", message: "Đang dùng dữ liệu minh họa tổng hợp." }
-    : await aiReadiness();
+    : await chatgptReadiness(user.id) ?? await aiReadiness();
   const sources = sourceStatus();
   if (result.mode === "live") {
     const { rows: probes } = await db().query<{ source_id: string; result: Probe }>("SELECT source_id,result FROM source_probe WHERE result IS NOT NULL");
@@ -327,7 +328,7 @@ async function updateJob(client: PoolClient, owner: string, input: Extract<Mutat
   return { job: toJob(job) };
 }
 
-async function enqueue(client: PoolClient, owner: string, mode: Mode, input: Extract<Mutation, { action: "enqueue" }>, edit?: { resume: Resume; baseArtifactId: string }, readiness?: Awaited<ReturnType<typeof aiReadiness>>) {
+async function enqueue(client: PoolClient, owner: string, mode: Mode, input: Extract<Mutation, { action: "enqueue" }>, edit?: { resume: Resume; baseArtifactId: string }, readiness?: Workspace["ai"]) {
   const { rows: [prior] } = await client.query<TaskRow & { profile_version: number; input: { language: string; edit?: { resume: Resume; baseArtifactId: string } } }>(
     "SELECT * FROM task_run WHERE owner_id=$1 AND idempotency_key=$2", [owner, input.idempotencyKey]);
   if (prior) {
@@ -343,8 +344,10 @@ async function enqueue(client: PoolClient, owner: string, mode: Mode, input: Ext
   const claims = profile.data.claims.filter((claim) => claim.confirmed);
   if (!claims.length) throw new ApiError(422, "Hãy xem lại và xác nhận ít nhất một dữ kiện trong hồ sơ đã chọn.");
   if (claims.reduce((length, claim) => length + claim.text.length, 0) > 120_000) throw new ApiError(422, "Tổng nội dung dữ kiện đã xác nhận vượt giới hạn xử lý.");
-  if (mode === "live" && !edit && !readiness?.ready) throw new ApiError(503, readiness?.message ?? "Hãy kiểm tra lại cấu hình AI.");
   const live = mode === "live" && !edit;
+  const plan = live ? await chatgptReadiness(owner, client) : null;
+  if (live && (readiness?.connectionId !== plan?.connectionId || (plan && plan.model !== readiness?.model))) throw conflict();
+  if (live && !(plan ?? readiness)?.ready) throw new ApiError(503, (plan ?? readiness)?.message ?? "Hãy kiểm tra lại cấu hình AI.");
   if (live) {
     const { rows: [limits] } = await client.query<{ attempts: number; queued: number }>(`SELECT
     coalesce((SELECT attempts FROM daily_usage WHERE owner_id=$1 AND day=(now() AT TIME ZONE 'UTC')::date),0) AS attempts,
@@ -360,7 +363,8 @@ async function enqueue(client: PoolClient, owner: string, mode: Mode, input: Ext
     if (!demo.rowCount) throw new ApiError(429, "Không gian demo đã đạt giới hạn tác vụ hôm nay.");
   }
   const snapshot = { profile: { ...profile.data, claims }, job: { ...toJob(job), canonicalJd: normalizeJd(job.snapshot.description) },
-    language: input.language, mode, edit, promptVersion: AI_PROMPT_VERSION };
+    language: input.language, mode, edit, promptVersion: AI_PROMPT_VERSION,
+    ...(plan ? { chatgpt: { id: plan.connectionId, model: plan.model } } : {}) };
   await checkArtifactCapacity(client, owner);
   await checkTaskHistory(client, owner, Buffer.byteLength(JSON.stringify(snapshot)));
   await checkQueueCapacity(client, owner);
@@ -428,13 +432,13 @@ export async function deleteJob(client: PoolClient, owner: string, job: string, 
 
 export async function mutate(owner: string, input: Mutation) {
   if (input.action === "probe_source") return probeSource(owner, input.sourceId, input.jobId);
-  let readiness: Awaited<ReturnType<typeof aiReadiness>> | undefined;
+  let readiness: Workspace["ai"] | undefined;
   if (input.action === "enqueue") {
     const { rowCount } = await db().query(`SELECT 1 FROM saved_job j JOIN profile_version p ON p.owner_id=j.owner_id
       WHERE j.owner_id=$1 AND j.id=$2 AND p.version=$3 AND j.mode='live'
       AND NOT EXISTS (SELECT 1 FROM task_run WHERE owner_id=$1 AND idempotency_key=$4)`,
     [owner, input.jobId, input.profileVersion, input.idempotencyKey]);
-    if (rowCount) readiness = await aiReadiness();
+    if (rowCount) readiness = await chatgptReadiness(owner) ?? await aiReadiness();
   }
   return transaction(async (client) => {
     const { mode } = await lockOwner(client, owner);

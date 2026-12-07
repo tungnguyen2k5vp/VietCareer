@@ -32,6 +32,22 @@ Mở <http://127.0.0.1:3100> và đăng nhập bằng tài khoản hiện có, d
 
 `npm config get cache` cho biết vị trí cache npm. `PLAYWRIGHT_BROWSERS_PATH` đặt nơi lưu Chromium. Nếu cần đặt cluster khác khi khởi tạo PostgreSQL native, đặt `VC_DATA_DIR` trong môi trường shell trước `npm run db:local`. Lệnh lưu cluster con `postgres` trong thư mục đó. Khi dùng shell, đặt đường dẫn có dấu cách trong dấu ngoặc kép. Dung lượng cache mô hình và Docker volumes phụ thuộc runtime.
 
+## Dùng gói ChatGPT trên bản local
+
+Đặt `CHATGPT_PLAN_ENABLED=1` trong `.env.local`, giữ `BETTER_AUTH_URL=http://127.0.0.1:3100`, chạy migration rồi khởi động lại web và worker. Mở **Cài đặt → Continue with ChatGPT**, đăng nhập tài khoản ChatGPT, chọn đúng workspace và đồng ý cấp quyền. Chọn model từ danh sách tài khoản rồi bấm **Lưu model và sử dụng**. Đây là kết nối AI riêng, tài khoản đăng nhập VietCareer vẫn giữ nguyên.
+
+Với seat Business Member, nhờ admin vào **Admin Console → Tenant settings → External access → VietCareer AI → Use ChatGPT plan: Allowed**, đồng thời kiểm tra phần **Usage limits → ChatGPT plan → Usage in other services**. Seat không tự cung cấp API key. Quyền chạy model chỉ được xác nhận khi tác vụ đầu tiên thành công; danh sách model không bảo đảm còn hạn mức.
+
+Mỗi đăng ký ChatGPT có bản ghi riêng theo người dùng VietCareer và issued client ID; cùng email vẫn có thể là hai workspace. OAuth dùng PKCE, state một lần, nonce và ID token được kiểm chữ ký/issuer/audience/expiry/subject. Token chỉ lưu mã hóa tại máy chủ, không trả ra trình duyệt, snapshot tác vụ, log hay bản xuất. Giữ ổn định `BETTER_AUTH_SECRET`; đổi secret yêu cầu kết nối lại. Host ID và issued client ID phải được giữ qua lần khởi động lại; không sao chép host ID sang máy khác.
+
+Preview này chỉ hỗ trợ callback HTTP loopback `127.0.0.1`, không thay bằng `localhost` hoặc triển khai website công khai. Responses dùng `store:false`, `stream:true`, kiểm kết thúc thành công và giữ kiểm chứng dữ kiện hiện có. Giới hạn 50 giây, 120 KB nội dung đầu ra và 512 KB luồng, hạn mức số yêu cầu/ngày và đồng thời vẫn áp dụng. **OpenAI chưa hỗ trợ trần token đầu ra cho luồng gói ChatGPT**; không dùng ngân sách token/chi phí API để giả định đã chặn mức dùng gói. Cột `provider_budget.tokens` chỉ dự trữ API, `plan_requests` đếm yêu cầu gói; ledger lưu usage thực trả về hoặc null khi chưa biết.
+
+Ngắt/đổi kết nối hủy tác vụ ChatGPT đang chờ hoặc chạy và chặn kết quả đến muộn. Nếu thu hồi phiên từ xa chưa được xác nhận, giao diện hướng dẫn ngắt ứng dụng trong Cài đặt ChatGPT. Không có fallback API tính phí; chuyển sang cấu hình API là thao tác rõ ràng của người dùng. Xóa tài khoản chỉ xóa dữ liệu cục bộ; nên ngắt kết nối trước để yêu cầu thu hồi phiên trên OpenAI.
+
+Kiểm thử dùng DB `vietcareer_test*` cách ly với `VC_TEST_DATABASE=1`: `npm run test:chatgpt` cần DB mới đã migrate và `CHATGPT_PLAN_ENABLED=1`; `npm run test:chatgpt:browser` cần web fixture. Không gọi model thật hoặc tái sử dụng token Codex trong các bài kiểm thử.
+
+Tài liệu chính thức: [Sign in](https://developers.openai.com/siwc/token-sharing-open-source/sign-in), [phiên và tài khoản](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions), [model và inference](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference), [giới hạn preview](https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations).
+
 ## Linux và container
 
 Từ thư mục gốc của checkout, điền `POSTGRES_PASSWORD` và `BETTER_AUTH_SECRET` bằng hai giá trị hex ngẫu nhiên riêng trong `product/.env.local`. Với checkout mới có thể sao chép `product/.env.example` trước khi điền. Trên Linux, `openssl rand -hex 32` tạo một giá trị. Trên PowerShell với Node.js, `node -p "require('node:crypto').randomBytes(32).toString('hex')"` tạo một giá trị. Cổng web được bind vào loopback. Dừng web native trước khi chạy Compose trên cùng cổng.

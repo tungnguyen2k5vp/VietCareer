@@ -23,7 +23,7 @@ Bản nâng cấp ngày 06/12/2026: **dùng thử local có kiểm chứng**, AI
 
 Test ghi dữ liệu bắt buộc dùng DB fixture riêng và VC_TEST_DATABASE=1; không dùng DB native người dùng. Hướng dẫn và các scripts thật: [product/README.md](../product/README.md).
 
-Gate kế tiếp: cấp endpoint/model và phạm vi chi phí để smoke thật; cấu hình/test transport recovery thật; đối chiếu hạ tầng và vận hành tại môi trường beta đích. Pipeline product và Compose hiện tại đã qua với fixture. CV hiện giữ nguyên fact, ngôn ngữ đổi template; điểm không phải xác suất được tuyển. 392 tin native là snapshot từ lần đồng bộ cũ, không phải số việc đang tuyển được xác nhận hôm nay.
+Gate kế tiếp: cấp endpoint/model và phạm vi chi phí để smoke thật; cấu hình/test transport recovery thật; đối chiếu hạ tầng và vận hành tại môi trường beta đích. Pipeline product và Compose hiện tại đã qua với fixture. CV hiện giữ nguyên fact, ngôn ngữ đổi template; điểm không phải xác suất được tuyển. Danh mục native đã đồng bộ lại ngày 07/12/2026 09:28 (UTC+7): tám nguồn healthy, 386 tin nguồn công bố. Danh sách không bảo đảm vị trí vẫn chưa tuyển đủ.
 
 Các nghiệm thu bdb330c8 cũ (live catalog tám doanh nghiệp/Compose bản cũ) chỉ là lịch sử, không thay các gate còn chờ của bản nâng cấp.
 

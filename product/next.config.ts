@@ -9,6 +9,8 @@ const config: NextConfig = {
     { key: "Referrer-Policy", value: "same-origin" },
     { key: "X-Frame-Options", value: "DENY" },
     { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" }
+  ] }, { source: "/auth/callback", headers: [
+    { key: "Referrer-Policy", value: "no-referrer" }, { key: "Cache-Control", value: "no-store" },
   ] }]; }
 };
 export default config;

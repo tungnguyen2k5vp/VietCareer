@@ -59,7 +59,8 @@ export async function checkArtifactCapacity(client: PoolClient, owner: string, o
     throw new ApiError(429, "Kho kết quả đã đầy. Hãy xóa một công việc không cần nữa để tạo kết quả mới.");
 }
 
-export type ProviderRequest = { provider: string; model: string; inputBytes: number; maxOutputTokens: number };
+export type ProviderRequest = { provider: string; model: string; inputBytes: number } &
+  ({ maxOutputTokens: number; meter?: "api" } | { maxOutputTokens: null; meter: "chatgpt_plan" });
 
 export class ProviderLimit extends Error {
   constructor(public code: "provider_owner_limit" | "provider_global_limit" | "provider_busy" | "lease_lost") { super(code); }
@@ -70,11 +71,12 @@ export async function reserveProvider(task: { owner_id: string; id: string; leas
   await transaction(async (client) => {
     // Acquire owner, task, then budget locks in that order. Cancellation and deletion use the same owner lock.
     await client.query("SELECT owner_id FROM workspace_settings WHERE owner_id=$1 FOR UPDATE", [task.owner_id]);
-    const { rows: [active] } = await client.query<{ attempt: number; execution_deadline: Date; input_hash: string }>(`SELECT attempt,execution_deadline,input_hash
+    const { rows: [active] } = await client.query<{ attempt: number; execution_deadline: Date; input_hash: string; plan: boolean }>(`SELECT attempt,execution_deadline,input_hash,input ? 'chatgpt' AS plan
       FROM task_run WHERE owner_id=$1 AND id=$2 AND lease_token=$3 AND status='running'
       AND lease_until>clock_timestamp() AND execution_deadline>clock_timestamp()
       AND input->>'mode'='live' AND NOT (input ? 'edit') AND kind<>'extract_profile' FOR UPDATE`, [task.owner_id, task.id, task.lease_token]);
     if (!active) throw new ProviderLimit("lease_lost");
+    if (active.plan !== (request.meter === "chatgpt_plan")) throw new ProviderLimit("lease_lost");
     await checkArtifactCapacity(client, task.owner_id);
     await client.query("SELECT pg_advisory_xact_lock(1862572401)");
     await client.query("DELETE FROM provider_slot WHERE expires_at<=now()");
@@ -85,8 +87,12 @@ export async function reserveProvider(task: { owner_id: string; id: string; leas
       WHERE daily_usage.attempts<$2`, [task.owner_id, dailyLimit]);
     if (!owner.rowCount) throw new ProviderLimit("provider_owner_limit");
     // Byte count is a conservative input allowance. Unknown usage is never refunded after dispatch.
-    const tokens = request.inputBytes + request.maxOutputTokens;
-    const budget = await client.query(`INSERT INTO provider_budget(day,requests,tokens)
+    const plan = request.meter === "chatgpt_plan";
+    const tokens = plan ? 0 : request.inputBytes + request.maxOutputTokens;
+    const budget = plan ? await client.query(`INSERT INTO provider_budget(day,requests,tokens,plan_requests)
+      VALUES((now() AT TIME ZONE 'UTC')::date,1,0,1)
+      ON CONFLICT(day) DO UPDATE SET requests=provider_budget.requests+1,plan_requests=provider_budget.plan_requests+1
+      WHERE provider_budget.requests<$1`, [policy.providerRequests]) : await client.query(`INSERT INTO provider_budget(day,requests,tokens)
       SELECT (now() AT TIME ZONE 'UTC')::date, 1, $1::bigint WHERE $1<=$3
       ON CONFLICT(day) DO UPDATE SET requests=provider_budget.requests+1,tokens=provider_budget.tokens+excluded.tokens
       WHERE provider_budget.requests<$2 AND provider_budget.tokens+excluded.tokens<=$3`,

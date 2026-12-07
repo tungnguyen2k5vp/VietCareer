@@ -7,6 +7,7 @@ const env = process.env.VC_ENV_FILE ?? ".env.local";
 if (existsSync(env)) process.loadEnvFile(env);
 const { chromium } = await import("playwright");
 const { aiConfigurationReady } = await import("../src/lib/domain");
+const { chatgptAvailable } = await import("../src/lib/chatgpt");
 const report = (ok: boolean, check: string, fix: string, required = true) => {
   console.log(`${ok ? "OK" : required ? "LỖI" : "THIẾU"}  ${check}${ok ? "" : " — " + fix}`);
   if (!ok && required) process.exitCode = 1;
@@ -16,7 +17,8 @@ const accessible = (file: string, mode: number) => access(file, mode).then(() =>
 report(Number(process.versions.node.split(".")[0]) >= 24, "Node.js 24+", "Cài Node.js 24 trở lên.");
 report((process.env.BETTER_AUTH_SECRET?.length ?? 0) >= 32, "Better Auth", "Đặt BETTER_AUTH_SECRET dài ít nhất 32 ký tự.");
 report(await accessible(chromium.executablePath(), constants.X_OK), "Chromium", "Chạy npx playwright install chromium với PLAYWRIGHT_BROWSERS_PATH của worker.");
-report(aiConfigurationReady(), "Cấu hình AI", "Kiểm tra AI_BASE_URL, AI_MODEL, AI_OUTPUT_TOKEN_PARAM và khóa nếu cần. Demo vẫn dùng fixture.", false);
+report(chatgptAvailable() || aiConfigurationReady(), "Kết nối AI", "Bật ChatGPT local hoặc kiểm tra AI_BASE_URL, AI_MODEL, AI_OUTPUT_TOKEN_PARAM và khóa API nếu cần. Demo vẫn dùng fixture.", false);
+if (chatgptAvailable()) console.log("THÔNG TIN  ChatGPT local đã bật; đăng nhập và chọn model riêng trong Cài đặt của từng tài khoản.");
 try {
   taskPolicy();
   report(true, "Giới hạn worker và provider", "");

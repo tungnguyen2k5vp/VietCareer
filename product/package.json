@@ -26,6 +26,8 @@
     "test:reliability:browser": "node --import tsx tests/reliability-browser.ts",
     "test:migration": "node --import tsx tests/migration.ts",
     "test:worker": "node --import tsx tests/worker.ts",
+    "test:chatgpt": "node --import tsx tests/chatgpt-integration.ts",
+    "test:chatgpt:browser": "node --import tsx tests/chatgpt-browser.ts",
     "test:restore:pg": "node --import tsx tests/restore-pg.ts",
     "test:live": "node --import tsx tests/live-smoke.ts",
     "db:deletions": "tsx scripts/deletions.ts",
@@ -37,6 +39,7 @@
   "dependencies": {
     "@fontsource/be-vietnam-pro": "5.2.8",
     "better-auth": "1.7.29",
+    "jose": "6.3.0",
     "lucide-react": "1.80.0",
     "next": "16.4.6",
     "pdfjs-dist": "6.5.438",

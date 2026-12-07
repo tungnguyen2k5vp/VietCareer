@@ -22,7 +22,7 @@ try {
   const result = await runTask("evaluate_fit", profile, job, {
     mode: "live", language: "vi", signal: AbortSignal.timeout(45_000),
     beforeRequest: ({ inputBytes, maxOutputTokens }) => {
-      assert.ok(++requests === 1 && inputBytes <= 8192 && maxOutputTokens <= 4096);
+      assert.ok(++requests === 1 && inputBytes <= 8192 && maxOutputTokens !== null && maxOutputTokens <= 4096);
     },
   });
   assert.ok("requirements" in result);
